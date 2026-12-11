@@ -165,7 +165,7 @@ export function EmailSettingsPanel({ status, onClose, onChanged }: Props) {
               <li key={r.id} className={r.status}>
                 <span className="email-log-status">{r.status === "sent" ? "✔ Sent" : "✖ Failed"}</span>
                 <span className="email-log-main">
-                  <strong>{r.recipient}</strong> <span className="muted">· {r.kind === "alert" ? "alert" : "test"} · {formatWhen(r.at)}</span>
+                  <strong>{r.recipient}</strong> <span className="muted">· {r.kind} · {formatWhen(r.at)}</span>
                   {r.subject && <span className="small">{r.subject}</span>}
                   {r.status === "failed" && r.error && <span className="small error">{r.error}</span>}
                 </span>

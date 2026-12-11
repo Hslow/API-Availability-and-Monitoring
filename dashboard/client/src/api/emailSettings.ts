@@ -41,7 +41,7 @@ export async function removeEmailSettings(): Promise<EmailSettingsStatus> {
 export interface EmailLogEntry {
   id: number;
   at: string;                       // when it was attempted
-  kind: "alert" | "test";
+  kind: "alert" | "recovery" | "test";
   endpointId: number | null;
   status: "sent" | "failed";
   recipient: string;
@@ -57,7 +57,7 @@ export async function getEmailLog(limit = 10): Promise<EmailLogEntry[]> {
   return rows.map((r: Record<string, unknown>) => ({
     id: Number(r.email_id),
     at: String(r.created_at ?? ""),
-    kind: r.kind === "alert" ? "alert" : "test",
+    kind: r.kind === "alert" || r.kind === "recovery" ? r.kind : "test",
     endpointId: typeof r.endpoint_id === "number" ? r.endpoint_id : null,
     status: r.status === "sent" ? "sent" : "failed",
     recipient: String(r.recipient ?? ""),

@@ -1,5 +1,5 @@
 const db = require('../../config/db');
-const { sendAlertEmail } = require('./mailer');
+const { sendAlertEmail, sendRecoveryEmail } = require('./mailer');
 const { describeSmtpError } = require('./smtp');
 const { formatDate } = require('../metrics/metrics.service');
 const logger = require('../../utils/logger');
@@ -90,9 +90,14 @@ async function evaluateResult(endpoint, classification, checkTimestamp) {
     // Main flow step 5: on success, counter resets and dedup flag clears
     if (s.alertSent) {
       await resolveOpenAlert(endpoint.endpoint_id, checkTimestamp);
+      // The recipient got a "failing" email for this outage, so tell them it is over too.
+      // Only sent when an alert was actually raised, so short blips below the threshold
+      // stay silent. A send failure is logged and never blocks resolving the alert.
+      await notifyRecovery(endpoint, checkTimestamp, s.lastAlertTime);
     }
     s.consecutiveFailures = 0;
     s.alertSent = false;
+    s.lastAlertTime = null;
     return;
   }
 
@@ -132,6 +137,26 @@ async function evaluateResult(endpoint, classification, checkTimestamp) {
     await storeAlert(endpoint.endpoint_id, checkTimestamp, failureReason, s.consecutiveFailures);
     s.alertSent = true;
     s.lastAlertTime = checkTimestamp;
+  }
+}
+
+async function notifyRecovery(endpoint, checkTimestamp, downSince) {
+  const recipient = endpoint.alert_email || env.defaultAlertEmail;
+  if (!recipient) {
+    logger.warn(`No alert_email configured for endpoint ${endpoint.endpoint_id} (${endpoint.url}) - recovery recorded but no email sent`);
+    return;
+  }
+  try {
+    await sendRecoveryEmail({
+      to: recipient,
+      endpointId: endpoint.endpoint_id,
+      endpointUrl: endpoint.url,
+      timestamp: checkTimestamp,
+      downSince,
+    });
+  } catch (err) {
+    const reason = err && err.isConfigProblem ? err.message : describeSmtpError(err);
+    logger.error(`Failed to send recovery email for endpoint ${endpoint.endpoint_id} to ${maskEmail(recipient)}: ${reason}`);
   }
 }
 

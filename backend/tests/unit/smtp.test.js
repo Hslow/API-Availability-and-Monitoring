@@ -21,7 +21,7 @@ const emailLog = require('../../src/modules/alerting/emailLog.service');
 const env = require('../../src/config/env');
 const { checkGoogleMailbox, NotGoogleRecipientError } = require('../../src/modules/alerting/googleMailbox');
 const { smtpStatus, describeSmtpError, SmtpNotConfiguredError } = require('../../src/modules/alerting/smtp');
-const { sendAlertEmail, sendTestEmail } = require('../../src/modules/alerting/mailer');
+const { sendAlertEmail, sendRecoveryEmail, sendTestEmail } = require('../../src/modules/alerting/mailer');
 
 describe('SMTP configuration (Gmail only)', () => {
   const original = { ...env.smtp };
@@ -74,6 +74,20 @@ describe('mailer (Gmail SMTP)', () => {
     await sendAlertEmail({ to: 'oncall@gmail.com', endpointUrl: 'https://x.test/', failureReason: 'Timeout', timestamp: new Date(), consecutiveFailures: 3 });
     expect(mockSendMail.mock.calls[0][0].to).toBe('oncall@gmail.com');
     expect(mockSendMail.mock.calls[0][0].subject).toMatch(/x\.test.*is failing/);
+  });
+
+  test('recovery emails say the endpoint is back up, with how long it was down, and are logged as recovery', async () => {
+    emailLog.record.mockClear();
+    await sendRecoveryEmail({
+      to: 'oncall@gmail.com', endpointId: 7, endpointUrl: 'https://x.test/',
+      timestamp: new Date('2026-01-01T01:15:00Z'), downSince: new Date('2026-01-01T00:00:00Z'),
+    });
+    const msg = mockSendMail.mock.calls[0][0];
+    expect(msg.to).toBe('oncall@gmail.com');
+    expect(msg.subject).toBe('[API Monitor] Recovered: https://x.test/ is back up');
+    expect(msg.text).toMatch(/Status: UP/);
+    expect(msg.text).toMatch(/Down for: about 1 h 15 min/);
+    expect(emailLog.record).toHaveBeenCalledWith(expect.objectContaining({ kind: 'recovery', endpointId: 7, status: 'sent' }));
   });
 
   test('refuses to send through a non-Gmail server, without connecting', async () => {

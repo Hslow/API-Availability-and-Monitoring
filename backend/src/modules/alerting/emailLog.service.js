@@ -35,7 +35,7 @@ async function ensureTable() {
 
 /**
  * Records one email attempt. Never throws: a logging problem must not stop an alert.
- * @param {{kind:'alert'|'test', endpointId?:number|null, status:'sent'|'failed', recipient:string, sender?:string|null, subject?:string|null, error?:string|null}} entry
+ * @param {{kind:'alert'|'recovery'|'test', endpointId?:number|null, status:'sent'|'failed', recipient:string, sender?:string|null, subject?:string|null, error?:string|null}} entry
  */
 async function record(entry) {
   try {

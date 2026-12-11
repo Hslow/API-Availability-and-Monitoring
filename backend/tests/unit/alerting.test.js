@@ -1,10 +1,11 @@
 jest.mock('../../src/config/db', () => ({ execute: jest.fn().mockResolvedValue([[]]) }));
 jest.mock('../../src/modules/alerting/mailer', () => ({
   sendAlertEmail: jest.fn().mockResolvedValue(undefined),
+  sendRecoveryEmail: jest.fn().mockResolvedValue(undefined),
 }));
 
 const db = require('../../src/config/db');
-const { sendAlertEmail } = require('../../src/modules/alerting/mailer');
+const { sendAlertEmail, sendRecoveryEmail } = require('../../src/modules/alerting/mailer');
 const alertingService = require('../../src/modules/alerting/alerting.service');
 
 const endpoint = {
@@ -83,6 +84,32 @@ describe('alerting.evaluateResult (consecutive failure detection + deduplication
     sendAlertEmail.mockRejectedValueOnce(new Error('SMTP down'));
     for (let i = 0; i < 3; i++) await alertingService.evaluateResult(endpoint, '5xx', new Date());
     expect(db.execute).toHaveBeenCalledWith(expect.stringContaining('INSERT INTO alerts'), expect.any(Array));
+  });
+
+  test('sends one recovery email to the same recipient when an alerted endpoint comes back up', async () => {
+    const alertedAt = new Date('2026-01-01T00:00:00Z');
+    for (let i = 0; i < 3; i++) await alertingService.evaluateResult(endpoint, '5xx', alertedAt);
+    const upAt = new Date('2026-01-01T00:10:00Z');
+    await alertingService.evaluateResult(endpoint, 'success', upAt);
+    await alertingService.evaluateResult(endpoint, 'success', new Date());
+    expect(sendRecoveryEmail).toHaveBeenCalledTimes(1);
+    expect(sendRecoveryEmail.mock.calls[0][0]).toMatchObject({
+      to: 'team@example.com', endpointId: 99, endpointUrl: endpoint.url, timestamp: upAt, downSince: alertedAt,
+    });
+  });
+
+  test('no recovery email when failures never reached the threshold', async () => {
+    await alertingService.evaluateResult(endpoint, '5xx', new Date());
+    await alertingService.evaluateResult(endpoint, 'success', new Date());
+    expect(sendRecoveryEmail).not.toHaveBeenCalled();
+  });
+
+  test('a failed recovery email still resolves the alert and does not throw', async () => {
+    for (let i = 0; i < 3; i++) await alertingService.evaluateResult(endpoint, '5xx', new Date());
+    sendRecoveryEmail.mockRejectedValueOnce(new Error('SMTP down'));
+    await expect(alertingService.evaluateResult(endpoint, 'success', new Date())).resolves.toBeUndefined();
+    expect(db.execute).toHaveBeenCalledWith(expect.stringContaining('UPDATE alerts SET resolved = TRUE'), expect.any(Array));
+    expect(alertingService._getInternalState(endpoint.endpoint_id).alertSent).toBe(false);
   });
 
   test('threshold of 1 alerts immediately on the first failure', async () => {

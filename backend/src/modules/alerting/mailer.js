@@ -86,6 +86,20 @@ async function sendAlertEmail({ to, endpointId, endpointUrl, failureReason, time
   await send({ to, subject: `[API Monitor] Alert: ${endpointUrl} is failing`, text }, { kind: 'alert', endpointId });
 }
 
+// Recovery notice: sent once when an endpoint that triggered an alert starts passing checks
+// again, so the recipient knows the outage is over without having to open the dashboard.
+async function sendRecoveryEmail({ to, endpointId, endpointUrl, timestamp, downSince }) {
+  const lines = [`Endpoint: ${endpointUrl}`, `Status: UP (recovered)`, `Recovered at: ${formatLocalTime(timestamp)}`];
+  const since = downSince ? new Date(downSince) : null;
+  if (since && !Number.isNaN(since.getTime())) {
+    lines.push(`Alerted at: ${formatLocalTime(since)}`);
+    const mins = Math.max(0, Math.round((new Date(timestamp).getTime() - since.getTime()) / 60000));
+    lines.push(`Down for: about ${mins < 60 ? `${mins} min` : `${Math.floor(mins / 60)} h ${mins % 60} min`} (since the alert was sent)`);
+  }
+  lines.push('', 'This is an automated recovery notice from your API monitoring system.');
+  await send({ to, subject: `[API Monitor] Recovered: ${endpointUrl} is back up`, text: lines.join('\n') }, { kind: 'recovery', endpointId });
+}
+
 // "Send test email" in the dashboard: proves the sending account works and that mail reaches
 // the exact address entered for an endpoint, without waiting for a real outage.
 async function sendTestEmail({ to, endpointUrl }) {
@@ -95,9 +109,9 @@ async function sendTestEmail({ to, endpointUrl }) {
     endpointUrl
       ? `Alerts for ${endpointUrl} will be sent to this address (${to}).`
       : `Alerts will be sent to this address (${to}).`,
-    'You will be emailed when the endpoint fails several checks in a row.',
+    'You will be emailed when the endpoint fails several checks in a row, and again when it recovers.',
   ].join('\n');
   await send({ to, subject: '[API Monitor] Test email', text }, { kind: 'test' });
 }
 
-module.exports = { sendAlertEmail, sendTestEmail, getTransporter, verifyLogin };
+module.exports = { sendAlertEmail, sendRecoveryEmail, sendTestEmail, getTransporter, verifyLogin };
