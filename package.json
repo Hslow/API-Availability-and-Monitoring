@@ -1,0 +1,24 @@
+{
+  "name": "api-monitoring-combined",
+  "private": true,
+  "version": "1.0.0",
+  "description": "API Availability and Response Time Monitoring System - COMBINED edition: stored monitoring + dashboard + reports (api-monitoring-system) plus automatic local discovery (local-api-monitor). Third, independent version.",
+  "engines": { "node": ">=22.12.0" },
+  "scripts": {
+    "install:all": "npm install && npm install --prefix backend && npm install --prefix discovery && npm install --prefix dashboard/client && npm install --prefix dashboard/report-service",
+
+    "doctor": "node scripts/run.mjs doctor",
+    "start": "node scripts/run.mjs start",
+    "dev": "node scripts/run.mjs dev",
+    "demo": "node demo/demo-apis.mjs",
+
+    "db:up": "docker compose -f docker-compose.dev-db.yml --env-file backend/.env up -d",
+    "db:down": "docker compose -f docker-compose.dev-db.yml --env-file backend/.env down",
+
+    "seed": "node scripts/seed-endpoints.mjs",
+    "seed:local": "node scripts/seed-endpoints.mjs scripts/demo-endpoints.local.json",
+
+    "test": "npm test --prefix backend && npm test --prefix discovery && npm test --prefix dashboard/client && npm test --prefix dashboard/report-service && node --test scripts/run.test.mjs",
+    "build": "npm run build --prefix dashboard/client && npm run build --prefix dashboard/report-service && npm run build --prefix discovery"
+  }
+}

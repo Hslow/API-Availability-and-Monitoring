@@ -1,0 +1,25 @@
+# Only the database, for day-to-day development: run `npm run db:up`, then `npm run dev`
+# (backend/.env must say DB_HOST=127.0.0.1). Published on this computer only (127.0.0.1),
+# never on the network.
+services:
+  mysql:
+    image: mysql:8.0
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: ${DB_ROOT_PASSWORD:-admin}
+      MYSQL_DATABASE: ${DB_NAME:-monitoring}
+      MYSQL_USER: ${DB_USER:-monitor_user}
+      MYSQL_PASSWORD: ${DB_PASSWORD:-admin}
+    ports:
+      - "127.0.0.1:${DB_PORT:-3306}:3306"
+    volumes:
+      - dev_db_data:/var/lib/mysql
+      - ./backend/db/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-uroot", "-p${DB_ROOT_PASSWORD:-change_me_root}"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+volumes:
+  dev_db_data:
