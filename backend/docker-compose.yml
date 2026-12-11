@@ -1,0 +1,42 @@
+services:
+  mysql:
+    image: mysql:8.0
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: ${DB_ROOT_PASSWORD:-root}
+      MYSQL_DATABASE: ${DB_NAME:-monitoring}
+      MYSQL_USER: ${DB_USER:-monitor_user}
+      MYSQL_PASSWORD: ${DB_PASSWORD:-admin}
+    # OWASP API8 (Security Misconfiguration): MySQL is reachable from the 'backend'
+    # container over the Docker network without this. Publishing 3306 to the host as
+    # well only widens the attack surface (anything on the host's network can then reach
+    # it). Uncomment only for local debugging with a MySQL client from the host, and
+    # never leave it uncommented on a real deployment.
+    # ports:
+    #   - "3306:3306"
+    volumes:
+      - db_data:/var/lib/mysql
+      - ./db/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-uroot", "-p${DB_ROOT_PASSWORD:-admin}"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  backend:
+    build: .
+    restart: unless-stopped
+    depends_on:
+      mysql:
+        condition: service_healthy
+    env_file:
+      - .env
+    environment:
+      DB_HOST: mysql
+    ports:
+      - "${PORT:-3000}:3000"
+    volumes:
+      - ./public:/app/public
+
+volumes:
+  db_data:

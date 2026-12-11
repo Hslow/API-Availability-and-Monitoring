@@ -1,0 +1,7 @@
+[
+  { "url": "https://jsonplaceholder.typicode.com/posts/1", "http_method": "GET", "check_interval": 60 },
+  { "url": "https://api.open-meteo.com/v1/forecast?latitude=3.139&longitude=101.6869&current=temperature_2m", "http_method": "GET", "check_interval": 60 },
+
+  { "url": "https://jsonplaceholder.typicode.com/posts/2", "http_method": "GET", "check_interval": 60 },
+  { "url": "https://api.open-meteo2.com/v1/forecast?latitude=3.139&longitude=101.6869&current=temperature", "http_method": "GET", "check_interval": 60 }
+]

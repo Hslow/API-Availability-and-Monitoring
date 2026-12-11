@@ -1,0 +1,13 @@
+# Keep secrets and host-built files OUT of the image. Without this, `COPY . .` in the
+# Dockerfile copied the local .env (database + SMTP passwords) into the image layers and
+# overwrote the container's freshly installed node_modules with the host's.
+node_modules
+.env
+.git
+coverage
+*.log
+npm-debug.log*
+.DS_Store
+
+# Encryption key for secrets saved from the dashboard - never bake into an image
+.settings-key

@@ -1,0 +1,4 @@
+[
+  { "url": "http://localhost:5000/health", "http_method": "GET", "check_interval": 30 },
+  { "url": "http://localhost:5000/this-page-does-not-exist", "http_method": "GET", "check_interval": 30 }
+]
