@@ -119,3 +119,20 @@ button.danger { background:var(--red); }
 .email-log li:last-child { border-bottom:0; }
 .email-log-status { flex:0 0 70px; font-weight:700; } .email-log li.sent .email-log-status { color:var(--green); } .email-log li.failed .email-log-status { color:var(--red); }
 .email-log-main { display:flex; flex-direction:column; gap:2px; min-width:0; overflow-wrap:anywhere; }
+
+/* Add endpoint: enter one by hand, or import a .csv / .txt list */
+.add-mode { display:flex; gap:6px; margin-bottom:12px; }
+.add-mode button { background:#fff; color:var(--blue); border:1px solid var(--line); }
+.add-mode button[aria-pressed="true"] { background:var(--blue); color:#fff; border-color:var(--blue); }
+.import-pick { display:flex; flex-direction:column; gap:10px; }
+.import-pick pre { background:var(--bg); border:1px solid var(--line); border-radius:6px; padding:8px 10px; margin:4px 0 0; font-size:.8rem; overflow-x:auto; }
+.import-dialog { max-width:760px; }
+.import-count { font-weight:700; font-variant-numeric:tabular-nums; border-radius:12px; padding:3px 12px; background:var(--bg); color:var(--muted); }
+.import-count.bad { background:#FBE9E7; color:var(--red); } .import-count.ok { background:#E3F4EE; color:var(--green); }
+.import-issue { min-height:1.4em; margin:10px 0 6px; }
+.import-text { width:100%; box-sizing:border-box; font:13px/20px ui-monospace, SFMono-Regular, Consolas, monospace; border:1px solid var(--line); border-radius:6px; padding:8px 10px; resize:vertical; white-space:pre; }
+.import-actions { display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin-top:6px; }
+.import-actions .grow { flex:1 1 auto; }
+button.import-add { background:#9AA3AE; }
+button.import-add.ready { background:var(--green); }
+button.import-add.ready:hover:not(:disabled) { filter:brightness(1.08); }

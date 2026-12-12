@@ -1,0 +1,18 @@
+[https://www.google.com]
+[30
+https://www.google.com
+
+]
+[https://mail.google.com/mail/u/0/#inbox
+
+]
+
+[120
+https://www.gogle.com
+20
+]
+
+[120 minutes
+https://www.ggle.com
+1
+]

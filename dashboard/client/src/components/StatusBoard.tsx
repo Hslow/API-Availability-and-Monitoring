@@ -16,6 +16,7 @@ import {
   type EndpointInput, type HttpMethod,
 } from "../api/endpoints";
 import { EndpointForm } from "./EndpointForm";
+import { AddEndpointPanel } from "./AddEndpointPanel";
 
 interface Props {
   endpoints: MonitoredEndpoint[];
@@ -53,6 +54,14 @@ export function StatusBoard({ endpoints, byEndpoint, window, onChanged = noop, l
     setNotice(`Now monitoring ${input.url}. The first check runs within ${formatInterval(input.intervalSeconds)}.`);
   }
 
+  async function imported(count: number) {
+    await onChanged();
+    setAdding(false);
+    setNotice(`Imported ${count} endpoint${count === 1 ? "" : "s"}. Their first checks start within their check intervals.`);
+  }
+
+  const existingUrls = endpoints.map(e => e.url);
+
   if (endpoints.length === 0) {
     if (loadError) {
       return (
@@ -69,7 +78,7 @@ export function StatusBoard({ endpoints, byEndpoint, window, onChanged = noop, l
           Enter the URL of an API you want to watch. Use <strong>Test now</strong> to check it responds,
           then save it. It will be checked on a schedule and you'll see its uptime and response times here.
         </p>
-        <EndpointForm submitLabel="Start monitoring" onSubmit={add} autoFocus />
+        <AddEndpointPanel submitLabel="Start monitoring" onSubmit={add} existingUrls={existingUrls} onImported={imported} autoFocus />
         {discoveryOn && (
           <p className="muted small">Tip: the <strong>Discovered</strong> tab lists APIs already running on this computer, so you can add them with one click.</p>
         )}
@@ -93,7 +102,10 @@ export function StatusBoard({ endpoints, byEndpoint, window, onChanged = noop, l
       {adding && (
         <section className="panel add-panel" aria-label="Add endpoint">
           <h3>Add endpoint</h3>
-          <EndpointForm submitLabel="Add endpoint" onSubmit={add} onCancel={() => setAdding(false)} autoFocus />
+          <AddEndpointPanel
+            submitLabel="Add endpoint" onSubmit={add} onCancel={() => setAdding(false)}
+            existingUrls={existingUrls} onImported={imported} autoFocus
+          />
         </section>
       )}
       <div className="grid">
