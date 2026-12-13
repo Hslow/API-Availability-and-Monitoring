@@ -119,14 +119,7 @@ describe('alerting.evaluateResult (consecutive failure detection + deduplication
   });
 });
 
-// Debugging/logic-flaw pass finding: the in-memory state Map started empty on every
-// restart with nothing to rebuild it, even though the doc comment above it claimed this
-// was "derivable from the checks/alerts history." Two concrete, verified consequences: (1)
-// an endpoint that recovered while the process was down never got its still-open alerts
-// row marked resolved, because the fresh in-memory state's `alertSent` was false and
-// resolveOpenAlert is only called when it's true; (2) an endpoint still down across a
-// restart could double-alert for one continuous outage, because consecutiveFailures reset
-// to 0 instead of continuing from where the stored alert left off.
+// restart recovery
 describe('alerting.rebuildStateFromOpenAlerts (restart recovery)', () => {
   const restartEndpoint = { ...endpoint, endpoint_id: 201, alert_threshold: 3 };
 
@@ -141,14 +134,12 @@ describe('alerting.rebuildStateFromOpenAlerts (restart recovery)', () => {
   });
 
   test('a recovery after restart resolves the alert that was left open before the restart', async () => {
-    // Simulate: an alert was open (unresolved) for this endpoint when the process stopped.
+    // open alert before restart
     db.execute.mockResolvedValueOnce([
       [{ endpoint_id: restartEndpoint.endpoint_id, consecutive_failures: 4, timestamp: '2026-01-01 00:00:00' }],
     ]);
     await alertingService.rebuildStateFromOpenAlerts([restartEndpoint.endpoint_id]);
 
-    // Without the rebuild, this first success post-restart would see alertSent === false
-    // (fresh Map) and skip resolveOpenAlert entirely, leaving the row unresolved forever.
     await alertingService.evaluateResult(restartEndpoint, 'success', new Date());
 
     expect(db.execute).toHaveBeenCalledWith(
@@ -158,16 +149,14 @@ describe('alerting.rebuildStateFromOpenAlerts (restart recovery)', () => {
   });
 
   test('an ongoing outage across a restart does not immediately double-alert once threshold is reached again', async () => {
-    // The stored alert already reached consecutive_failures = 3 (== alert_threshold) before
-    // the restart, so the rebuilt state's alertSent flag should already be true.
+    // open alert at threshold
     db.execute.mockResolvedValueOnce([
       [{ endpoint_id: restartEndpoint.endpoint_id, consecutive_failures: 3, timestamp: '2026-01-01 00:00:00' }],
     ]);
     await alertingService.rebuildStateFromOpenAlerts([restartEndpoint.endpoint_id]);
     jest.clearAllMocks();
 
-    // The outage continues post-restart - this must NOT fire a second email for the same
-    // still-open outage.
+    // no duplicate email
     await alertingService.evaluateResult(restartEndpoint, '5xx', new Date());
     expect(sendAlertEmail).not.toHaveBeenCalled();
   });
@@ -178,18 +167,15 @@ describe('alerting.rebuildStateFromOpenAlerts (restart recovery)', () => {
     jest.clearAllMocks();
 
     await alertingService.evaluateResult(restartEndpoint, 'success', new Date());
-    expect(db.execute).not.toHaveBeenCalled(); // no resolveOpenAlert call for a state that was never open
+    expect(db.execute).not.toHaveBeenCalled();
   });
 });
 
-// Third pass (FR/NFR compliance) finding: NFR14 makes alert_email optional, so evaluateResult
-// has to cope with an endpoint that has none - falling back to DEFAULT_ALERT_EMAIL, or, if
-// that's unset too, still recording the alert without attempting to send anything.
+// no recipient set
 describe('alerting.evaluateResult with no per-endpoint alert_email (NFR14)', () => {
   const noEmailEndpoint = { endpoint_id: 301, url: 'https://no-email.example.com', alert_threshold: 1 };
 
-  // env.js reads DEFAULT_ALERT_EMAIL once at module load, so these tests rely on it being
-  // unset in the test environment (the default) rather than toggling it per test.
+  // reset default email
   beforeEach(() => {
     alertingService.resetState(noEmailEndpoint.endpoint_id);
     jest.clearAllMocks();

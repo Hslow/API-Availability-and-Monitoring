@@ -2,15 +2,12 @@ const http = require('http');
 const https = require('https');
 const { URL } = require('url');
 
-// Pass-through from /discovery/* on this backend to the local-discovery service.
-// Deliberately a fixed two-route allow-list, never a general proxy:
-//   GET  /discovery/status -> /api/status
-//   POST /discovery/scan   -> /api/scan   (browser Origin must be this machine)
+// allowed discovery routes
 const ROUTES = { 'GET /status': '/api/status', 'POST /scan': '/api/scan' };
 const KNOWN_PATHS = new Set(['/status', '/scan']);
 const LOOPBACK_NAMES = new Set(['localhost', '127.0.0.1', '[::1]', '::1']);
 
-// No Origin header (curl, same-origin GET) is fine. A browser POST from another site is not.
+// origin check
 function originAllowed(req) {
   const origin = req.headers.origin;
   if (!origin) return true;

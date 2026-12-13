@@ -1,12 +1,8 @@
-// Alert emails may only be sent to mailboxes hosted by Google: consumer Gmail
-// (@gmail.com / @googlemail.com) or Google Workspace on any other domain - e.g. a university's
-// "@student.example.edu.my" that runs on Google. Workspace is detected the standard way: the
-// domain's MX records (the servers that receive its mail) belong to Google.
+// Google mailbox check
 const dns = require('dns');
 
 const GMAIL_DOMAINS = new Set(['gmail.com', 'googlemail.com']);
-// Google's inbound mail hosts: aspmx.l.google.com, alt1.aspmx.l.google.com, smtp.google.com,
-// gmail-smtp-in.l.google.com, and the older *.googlemail.com names.
+// Google MX hosts
 const GOOGLE_MX = /(^|\.)(google\.com|googlemail\.com)$/i;
 
 const CACHE_MS = 10 * 60 * 1000;
@@ -15,7 +11,6 @@ const cache = new Map(); // domain -> { at, result }
 
 class MailboxCheckUnavailableError extends Error {}
 class NotGoogleRecipientError extends Error {}
-// Their messages are already written for a person; no Gmail error translation needed.
 MailboxCheckUnavailableError.prototype.isConfigProblem = true;
 NotGoogleRecipientError.prototype.isConfigProblem = true;
 
@@ -38,7 +33,7 @@ async function lookupDomain(domain) {
     if (err.code === 'ENOTFOUND' || err.code === 'ENODATA' || err.code === 'NXDOMAIN') {
       return { google: false, reason: `The domain "${domain}" does not receive email (it has no mail servers).` };
     }
-    // Temporary DNS trouble: don't cache, and don't call it "not Google".
+    // DNS error
     throw new MailboxCheckUnavailableError(
       `Could not check whether "${domain}" uses Google right now (${err.code || err.message}). Try again in a moment.`
     );
@@ -47,7 +42,7 @@ async function lookupDomain(domain) {
     .filter((r) => r && typeof r.exchange === 'string')
     .sort((a, b) => a.priority - b.priority)
     .map((r) => r.exchange.replace(/\.$/, '').toLowerCase())
-    .filter(Boolean); // a "null MX" (exchange ".") means the domain accepts no mail
+    .filter(Boolean);
   if (hosts.length === 0) {
     return { google: false, reason: `The domain "${domain}" does not receive email.` };
   }
@@ -58,11 +53,7 @@ async function lookupDomain(domain) {
   };
 }
 
-/**
- * Does `email` belong to a Google-hosted mailbox?
- * Resolves { google: true, provider: 'gmail' | 'workspace' } or { google: false, reason }.
- * Throws MailboxCheckUnavailableError when DNS can't answer (temporary - not cached).
- */
+// check mailbox provider
 async function checkGoogleMailbox(email) {
   const domain = String(email).slice(String(email).lastIndexOf('@') + 1).toLowerCase();
   const hit = cache.get(domain);

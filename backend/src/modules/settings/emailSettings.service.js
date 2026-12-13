@@ -1,12 +1,4 @@
-// The Gmail account that SENDS alert emails, set from the dashboard (Email settings) instead
-// of by editing backend/.env. Stored in the `settings` table as ONE encrypted value holding
-// both the Gmail address and the App password (secretBox, purpose "settings.email.sender") -
-// neither appears in the database in plain text. A sender saved here takes precedence over
-// SMTP_USER / SMTP_PASSWORD in .env; removing it falls back to .env again. Host/port/TLS always
-// stay Gmail's (env.smtp).
-//
-// The current value is kept in memory so the mailer can read it synchronously; it is loaded
-// at startup (init) and refreshed whenever it is saved or removed.
+// email settings
 const env = require('../../config/env');
 const logger = require('../../utils/logger');
 const { maskEmail } = require('../../utils/maskEmail');
@@ -14,15 +6,14 @@ const { seal, open, isSealed, decrypt: legacyDecrypt } = require('./secretBox');
 
 const KEY = 'email.sender';
 const PURPOSE = 'settings.email.sender';
-let saved = null;          // { user, password, updatedAt } | null
-let loadProblem = null;    // set when a saved sender exists but can't be decrypted
+let saved = null;
+let loadProblem = null;
 
-// Required lazily so modules that only read the effective config don't open a DB pool.
+// lazy database import
 const db = () => require('../../config/db');
 
 async function ensureTable() {
-  // Created here too (not only in db/init.sql), because init.sql only runs on a brand-new
-  // database volume - existing installations would otherwise never get this table.
+  // create settings table
   await db().execute(`
     CREATE TABLE IF NOT EXISTS settings (
       setting_key   VARCHAR(100) PRIMARY KEY,
@@ -51,7 +42,7 @@ async function load() {
     if (isSealed(stored)) {
       value = JSON.parse(open(PURPOSE, stored));
     } else {
-      // Older format: {"user": "<plain address>", "password": "v1:..."} - read it, then upgrade.
+      // read saved value
       const v = JSON.parse(stored);
       value = { user: v.user, password: legacyDecrypt(v.password) };
       legacy = true;
@@ -62,7 +53,7 @@ async function load() {
       logger.info('Upgraded the saved email sender to the fully encrypted format');
     }
   } catch (err) {
-    // e.g. the key file was deleted, or the database was copied to another machine.
+    // decrypt error
     loadProblem = 'The saved Gmail account could not be read on this server (the encryption key changed). Enter it again in Email settings.';
     logger.warn(`Saved email sender could not be decrypted: ${err.message}`);
   }
@@ -87,7 +78,7 @@ async function clear() {
   logger.info('Email sender saved in the dashboard was removed; falling back to backend/.env');
 }
 
-/** The SMTP config actually used for sending: Gmail host/port from .env + the sender account. */
+// active SMTP config
 function effectiveSmtp() {
   if (saved) return { ...env.smtp, user: saved.user, password: saved.password, source: 'dashboard', updatedAt: saved.updatedAt };
   return { ...env.smtp, source: env.smtp.user ? 'env' : null, updatedAt: null };

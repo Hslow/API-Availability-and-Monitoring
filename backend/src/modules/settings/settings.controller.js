@@ -1,9 +1,4 @@
-// Email settings (the Gmail account that SENDS alerts), managed from the dashboard.
-//   GET    /api/settings/email  -> status only: which account, where it came from, any problem.
-//                                  The App password is NEVER returned.
-//   PUT    /api/settings/email  -> { gmail_address, app_password }: signs in to Gmail first and
-//                                  only saves (encrypted) if Gmail accepts the login.
-//   DELETE /api/settings/email  -> forget the saved account (falls back to backend/.env).
+// email settings
 const emailSettings = require('./emailSettings.service');
 const emailLog = require('../alerting/emailLog.service');
 const { smtpStatus, describeSmtpError, isGmail } = require('../alerting/smtp');
@@ -37,7 +32,7 @@ async function getEmail(req, res) {
 async function putEmail(req, res) {
   const body = req.body && typeof req.body === 'object' && !Array.isArray(req.body) ? req.body : {};
   const raw = typeof body.gmail_address === 'string' ? body.gmail_address.trim() : '';
-  // Google shows App passwords in groups ("abcd efgh ijkl mnop"); the spaces aren't part of it.
+  // remove spaces from app password
   const appPassword = typeof body.app_password === 'string' ? body.app_password.replace(/\s+/g, '') : '';
 
   if (!validateEmail(raw)) {
@@ -49,7 +44,7 @@ async function putEmail(req, res) {
   }
   const user = normalizeEmail(raw);
 
-  // Gmail's SMTP server only signs in Google accounts (Gmail or Google Workspace).
+  // Google account check
   try {
     const mailbox = await checkGoogleMailbox(user);
     if (!mailbox.google) {
@@ -82,7 +77,7 @@ async function deleteEmail(req, res) {
   res.json(statusBody());
 }
 
-// GET /api/settings/email/log - recent emails (decrypted for the dashboard), newest first.
+// GET /api/settings/email/log
 async function getEmailLog(req, res) {
   res.set('Cache-Control', 'no-store');
   res.json(await emailLog.list({ limit: req.query.limit, offset: req.query.offset, endpoint_id: req.query.endpoint_id }));

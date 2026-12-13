@@ -131,7 +131,7 @@ describe('validateEndpointInput', () => {
     expect(value).toEqual({ check_interval: 120 });
   });
 
-  // --- Second security/bug pass: findings not caught in the first audit ---
+  // malformed input
 
   test('does not crash on a null body (second pass finding)', () => {
     expect(() => validateEndpointInput(null)).not.toThrow();
@@ -196,7 +196,7 @@ describe('validateEndpointInput', () => {
     expect(value.url).toBe('https://example.com/Status');
   });
 
-  // --- Third pass: FR/NFR compliance findings ---
+  // optional alert email
 
   test('NFR14: a full registration without alert_email is valid - only url, http_method, and check_interval are required', () => {
     const { valid, errors, value } = validateEndpointInput({

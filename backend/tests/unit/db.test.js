@@ -1,6 +1,4 @@
-// Integration bug fix coverage: the pool must read DATETIME values as UTC and pin every
-// pooled connection's session time zone to UTC, otherwise API timestamps are shifted by the
-// host machine's UTC offset (verified against a real MySQL 8 instance under TZ=Asia/Kuala_Lumpur).
+// database pool tests
 jest.mock('mysql2/promise', () => ({ createPool: jest.fn() }));
 
 describe('config/db pool configuration', () => {

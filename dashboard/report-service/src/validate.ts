@@ -1,4 +1,4 @@
-/** Rejects malformed request bodies before any file is generated. */
+// request validation
 import type { ReportPayload } from "./types.js";
 
 export function validatePayload(body: unknown): { ok: true; payload: ReportPayload } | { ok: false; error: string } {

@@ -18,7 +18,7 @@ test("a blank value in backend/.env counts as unset", () => {
 });
 test("a value in backend/.env wins over the launcher default (the launcher leaves it alone)", () => {
   const e = buildEnv({ HOST: "0.0.0.0", ALLOW_LOOPBACK_TARGETS: "false" }, {});
-  assert.equal(e.HOST, undefined);                 // not overridden here, so dotenv supplies the file's value
+  assert.equal(e.HOST, undefined);
   assert.equal(e.ALLOW_LOOPBACK_TARGETS, undefined);
 });
 test("a value from the shell wins too", () => {

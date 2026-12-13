@@ -1,11 +1,4 @@
-// A record of every email the system tried to send (alerts and test emails): when, to whom,
-// from which account, the subject, and whether it was sent or why it failed.
-//
-// Personal data is ENCRYPTED at rest (secretBox, one key per field): recipient, sender, subject
-// (it contains the endpoint URL) and the error text (mail servers often quote the address).
-// Only the time, kind, status and endpoint id are plain, so the log can be filtered and pruned
-// without decrypting anything. The message body is not stored at all (data minimisation).
-// Records older than EMAIL_LOG_RETENTION_DAYS (default 90) are deleted automatically.
+// email log
 const env = require('../../config/env');
 const logger = require('../../utils/logger');
 const { seal, open, isSealed } = require('../settings/secretBox');
@@ -33,10 +26,7 @@ async function ensureTable() {
     )`);
 }
 
-/**
- * Records one email attempt. Never throws: a logging problem must not stop an alert.
- * @param {{kind:'alert'|'recovery'|'test', endpointId?:number|null, status:'sent'|'failed', recipient:string, sender?:string|null, subject?:string|null, error?:string|null}} entry
- */
+// record email attempt
 async function record(entry) {
   try {
     const enc = (field, v) => (v === null || v === undefined || v === '' ? null : seal(purpose(field), v));
@@ -68,7 +58,7 @@ function decryptRow(row) {
   return out;
 }
 
-/** Newest first. Decrypted for the dashboard. */
+// list email log
 async function list({ limit = 50, offset = 0, endpoint_id } = {}) {
   const safeLimit = Math.min(Math.max(parseInt(limit, 10) || 50, 1), 500);
   const safeOffset = Math.max(parseInt(offset, 10) || 0, 0);

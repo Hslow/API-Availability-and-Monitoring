@@ -1,11 +1,4 @@
-/**
- * Pure calculation functions (no React, no network) so they are easy to test.
- * Covers FR3 (uptime %), FR5 (SLA breaches) and FR6 (report scope filtering).
- *
- * Performance: checks are indexed ONCE per data change into one array per endpoint, sorted
- * oldest -> newest. Every calculation then works on a single endpoint's array and finds a
- * time window with a binary search, instead of re-scanning every check for every card.
- */
+// metric calculations
 import type {
   CheckResult, MonitoredEndpoint, ReportCheck, ReportScope, SlaBreach,
   SlaThresholds, SummaryRow, UptimeWindow,
@@ -17,11 +10,11 @@ export const WINDOW_MS: Record<UptimeWindow, number> = {
   "30d": 30 * 24 * 3_600_000,
 };
 
-export type ChecksByEndpoint = Map<number, CheckResult[]>;   // each list sorted oldest -> newest
+export type ChecksByEndpoint = Map<number, CheckResult[]>;
 
 const round2 = (n: number) => Math.round(n * 100) / 100;
 
-/** Sorts once and groups by endpoint. Call this when the data changes, not on every render. */
+// group checks by endpoint
 export function indexChecks(checks: Iterable<CheckResult>): ChecksByEndpoint {
   const byEndpoint: ChecksByEndpoint = new Map();
   for (const c of checks) {
@@ -32,7 +25,7 @@ export function indexChecks(checks: Iterable<CheckResult>): ChecksByEndpoint {
   return byEndpoint;
 }
 
-/** Index of the first element with ts >= sinceMs (binary search; list sorted ascending). */
+// binary search
 function firstIndexAtOrAfter(list: CheckResult[], sinceMs: number): number {
   let lo = 0, hi = list.length;
   while (lo < hi) {
@@ -52,26 +45,26 @@ export function sliceBetween(list: CheckResult[], fromMs: number, toMs: number):
   return list.slice(start, end);
 }
 
-/** One endpoint's checks inside a rolling window ending at `now`. */
+// checks in time window
 export function checksInWindow(list: CheckResult[], window: UptimeWindow, now = Date.now()): CheckResult[] {
   return sliceSince(list, now - WINDOW_MS[window]);
 }
 
-/** FR3: uptime % = successful checks / total checks. Returns null when there is no data. */
+// uptime percentage
 export function calcUptimePercent(list: CheckResult[], window: UptimeWindow, now = Date.now()): number | null {
   const inWindow = checksInWindow(list, window, now);
   if (inWindow.length === 0) return null;
   return round2((inWindow.filter(c => c.isUp).length / inWindow.length) * 100);
 }
 
-/** Average response time of SUCCESSFUL checks (a refused connection's elapsed time isn't a latency). */
+// average response time
 export function avgResponseMs(list: CheckResult[]): number {
   const ok = list.filter(c => c.isUp);
   if (ok.length === 0) return 0;
   return Math.round(ok.reduce((s, c) => s + c.responseTimeMs, 0) / ok.length);
 }
 
-/** FR5: which endpoints currently break the user's SLA thresholds. Paused endpoints are skipped. */
+// SLA breaches
 export function detectSlaBreaches(
   endpoints: MonitoredEndpoint[], byEndpoint: ChecksByEndpoint,
   thresholds: SlaThresholds, window: UptimeWindow, now = Date.now(),
@@ -100,7 +93,7 @@ export function detectSlaBreaches(
   return out;
 }
 
-/** Epoch-ms bounds of a report scope: the user's local calendar days, inclusive. */
+// report date range
 export function scopeBounds(scope: Pick<ReportScope, "from" | "to">): { fromMs: number; toMs: number } {
   return {
     fromMs: Date.parse(`${scope.from}T00:00:00`),
@@ -108,7 +101,7 @@ export function scopeBounds(scope: Pick<ReportScope, "from" | "to">): { fromMs: 
   };
 }
 
-/** FR6: keep only the checks the user selected (endpoints + inclusive date range). */
+// filter by scope
 export function filterByScope(byEndpoint: ChecksByEndpoint, scope: ReportScope): CheckResult[] {
   const { fromMs, toMs } = scopeBounds(scope);
   const out: CheckResult[] = [];
@@ -119,7 +112,7 @@ export function filterByScope(byEndpoint: ChecksByEndpoint, scope: ReportScope):
   return out;
 }
 
-/** One summary row per selected endpoint, calculated over the scoped checks. */
+// report summary
 export function summarise(endpoints: MonitoredEndpoint[], scoped: CheckResult[]): SummaryRow[] {
   return endpoints.map(e => {
     const list = scoped.filter(c => c.endpointId === e.id);
@@ -136,7 +129,7 @@ export function summarise(endpoints: MonitoredEndpoint[], scoped: CheckResult[])
   });
 }
 
-/** SLA breaches evaluated over the report's own scope (not the live window). */
+// report SLA breaches
 export function breachesForSummary(summary: SummaryRow[], thresholds: SlaThresholds): SlaBreach[] {
   const out: SlaBreach[] = [];
   for (const s of summary) {
@@ -153,7 +146,7 @@ export function breachesForSummary(summary: SummaryRow[], thresholds: SlaThresho
   return out;
 }
 
-/** Drops dashboard-only fields (`ts`) so the report-service gets its small, stable shape. */
+// report check format
 export function toReportCheck(c: CheckResult): ReportCheck {
   return {
     id: c.id, endpointId: c.endpointId, timestamp: c.timestamp, statusCode: c.statusCode,

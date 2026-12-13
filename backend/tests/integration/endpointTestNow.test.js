@@ -1,4 +1,4 @@
-// POST /api/endpoints/test - the dashboard's "Test now" button.
+// test now tests
 jest.mock('axios');
 jest.mock('../../src/config/db', () => ({ execute: jest.fn() }));
 jest.mock('../../src/modules/healthcheck/scheduler', () => ({

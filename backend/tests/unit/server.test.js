@@ -8,13 +8,7 @@ jest.mock('../../src/config/db', () => ({
   end: jest.fn().mockResolvedValue(undefined),
 }));
 
-// `server.js` reads env.js's already-computed values (env.js itself reads process.env at
-// require-time), and checkCredentials() depends on NODE_ENV/DB_PASSWORD specifically, so
-// those tests need a fresh module registry per case. jest.resetModules() re-invokes the
-// jest.mock() factories above too, producing new mock objects each time - so every test
-// re-requires app/scheduler/pool/server together right after resetting, instead of relying
-// on a single top-of-file require, to avoid holding a stale reference to a mock object
-// server.js itself has moved on from.
+// load fresh server module
 function freshServer() {
   jest.resetModules();
   const app = require('../../src/app');
@@ -70,18 +64,12 @@ describe('server.checkDatabaseConnection', () => {
 });
 
 describe('server.gracefulShutdown', () => {
-  // jest.spyOn(process, 'exit') reuses an existing spy instead of creating a new one when
-  // process.exit is already mocked, so an un-restored spy's call count leaks into the next
-  // test. Restore it after every test in this block so each one starts from a clean spy.
+  // restore mocks
   afterEach(() => {
     jest.restoreAllMocks();
   });
 
-  // Third pass (hardening) regression test: a fatal DB pool error or an unhandled
-  // rejection inside the cron tick used to have no handler at all, which crashes the
-  // whole process (including every other endpoint's monitoring) rather than shutting
-  // down cleanly. This confirms the shutdown sequence actually runs scheduler -> HTTP
-  // server -> DB pool, in that order, and that the process exits with the given code.
+  // shutdown on fatal error
   test('stops the scheduler, closes the HTTP server, then closes the DB pool, in order', async () => {
     const { server, app, scheduler, pool } = freshServer();
     const mockHttpServer = { close: jest.fn((cb) => cb()) };

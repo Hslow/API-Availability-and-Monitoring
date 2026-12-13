@@ -1,8 +1,4 @@
-/**
- * "Discovered" tab: what is running on THIS computer right now (found automatically, nothing to
- * register), with one click to promote an endpoint to a permanent monitored endpoint - after that
- * it gets stored history, uptime %, SLA checks and reports like any other endpoint.
- */
+// discovered tab
 import { useState } from "react";
 import { registerEndpoint } from "./api";
 import { ago, fmtMs, inSeconds, KIND_LABEL } from "./format";
@@ -16,7 +12,6 @@ interface Props {
   receivedAt: number;
   now: number;
   error: string | null;
-  /** keys (see urls.ts) of local endpoints already stored in the backend */
   monitored: Set<string>;
   scanNow: () => Promise<string | null>;
   onRegistered: () => void;

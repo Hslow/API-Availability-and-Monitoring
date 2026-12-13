@@ -1,13 +1,7 @@
-/** Turns one probe result into a health state a person can act on. */
+// health state
 import type { EndpointMode } from "./discovery.js";
 import type { ProbeFailure, ProbeResult } from "./probe.js";
 
-/**
- * up    - answered correctly and quickly
- * slow  - answered correctly but slower than SLOW_MS
- * error - the program IS running and answered, but with a failure (HTTP 5xx, missing endpoint...)
- * down  - nothing answered (connection refused, timed out, reset, no longer speaks HTTP)
- */
 export type Health = "up" | "slow" | "error" | "down";
 
 export const HEALTH_RANK: Record<Health, number> = { up: 0, slow: 1, error: 2, down: 3 };

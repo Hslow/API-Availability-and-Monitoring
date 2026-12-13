@@ -1,10 +1,6 @@
-/**
- * Report times follow the user's device time zone. The dashboard sends its browser's zone
- * (payload.timeZone); without a valid one, the zone of the machine running this service is used.
- * The data itself stays UTC; this is display only.
- */
+// time helpers
 
-/** Returns the zone if Intl recognises it, otherwise undefined (= this machine's own zone). */
+// validate time zone
 export function safeTimeZone(tz: unknown): string | undefined {
   if (typeof tz !== "string" || tz === "") return undefined;
   try {
@@ -15,7 +11,7 @@ export function safeTimeZone(tz: unknown): string | undefined {
   }
 }
 
-/** "2026-12-06 18:13:05 GMT+8" in the given zone. Returns the input unchanged if it isn't a date. */
+// format time
 export function formatDeviceTime(value: string | number | Date, timeZone?: string): string {
   const d = value instanceof Date ? value : new Date(value);
   if (Number.isNaN(d.getTime())) return String(value);

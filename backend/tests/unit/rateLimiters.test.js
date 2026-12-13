@@ -2,8 +2,7 @@ const express = require('express');
 const request = require('supertest');
 const { factory } = require('../../src/middleware/rateLimiters');
 
-// factory() builds a real limiter regardless of NODE_ENV (see rateLimiters.js comments),
-// which is what lets this test exercise actual limiting behaviour under Jest (NODE_ENV=test).
+// rate limiter tests
 describe('rate limiter (OWASP API4: Unrestricted Resource Consumption)', () => {
   function buildApp(limit) {
     const app = express();

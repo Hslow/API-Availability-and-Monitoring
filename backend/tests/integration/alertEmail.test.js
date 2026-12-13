@@ -1,8 +1,7 @@
-// Alert email entered in the dashboard: stored on the endpoint, and "Send test email".
-// Alert email is sent through Gmail's SMTP server only.
+// alert email tests
 process.env.SMTP_HOST = 'smtp.gmail.com';
 process.env.SMTP_PORT = '587';
-process.env.SMTP_SECURE = 'false';   // explicit, so the real backend/.env can't leak in
+process.env.SMTP_SECURE = 'false';
 process.env.SMTP_USER = 'monitor.bot@gmail.com';
 process.env.SMTP_PASSWORD = 'abcd efgh ijkl mnop';
 jest.mock('../../src/config/db', () => ({ execute: jest.fn() }));
@@ -53,11 +52,11 @@ describe('alert_email on endpoints', () => {
       .send({ url: 'https://api.example.com/', http_method: 'GET', check_interval: 60, alert_email: 'ops@company.test' });
     expect(res.status).toBe(201);
     const insert = db.execute.mock.calls.find(c => c[0].includes('INSERT INTO endpoints'));
-    // Stored ENCRYPTED: the plain address never reaches the database...
+    // stored encrypted
     expect(JSON.stringify(insert[1])).not.toContain('ops@company.test');
     const sealed = insert[1][6];
     expect(isSealed(sealed)).toBe(true);
-    // ...but decrypts back to exactly what was entered.
+    // decrypts correctly
     expect(openSealed(ALERT_PURPOSE, sealed)).toBe('ops@company.test');
     expect(scheduler.scheduleEndpoint.mock.calls[0][0].alert_email).toBe('ops@company.test');
   });
@@ -108,7 +107,6 @@ describe('alerts go to Google mailboxes only (Gmail or Google Workspace)', () =>
     const res = await request(app).post('/api/endpoints')
       .send({ url: 'https://api.example.com/', http_method: 'GET', check_interval: 60, alert_email: 'student01@Student.UNI.edu.my' });
     expect(res.status).toBe(201);
-    // domain lower-cased, local part kept as typed
     expect(checkGoogleMailbox).toHaveBeenCalledWith('student01@student.uni.edu.my');
   });
 

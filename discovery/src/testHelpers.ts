@@ -16,7 +16,7 @@ export function listenHttp(handler: http.RequestListener, port = 0, host = "127.
   });
 }
 
-/** A plain TCP service that is NOT HTTP (like a database or SSH). */
+// raw TCP server
 export function listenRawTcp(reply = "HELLO\r\n"): Promise<Started> {
   return new Promise(resolve => {
     const sockets = new Set<net.Socket>();

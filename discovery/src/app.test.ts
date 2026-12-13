@@ -23,7 +23,7 @@ beforeAll(async () => {
 });
 afterAll(async () => { server.closeAllConnections(); server.close(); await target.close(); fs.rmSync(clientDir, { recursive: true, force: true }); });
 
-/** fetch() will not let us choose the Host header, so use the raw client. */
+// raw HTTP request
 function request(opts: { method?: string; path: string; host?: string; origin?: string }): Promise<{ status: number; headers: http.IncomingHttpHeaders; body: string }> {
   return new Promise((resolve, reject) => {
     const headers: Record<string, string> = { Host: opts.host ?? `localhost:${appPort}` };

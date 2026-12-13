@@ -1,4 +1,4 @@
-# Build stage: compile TypeScript
+# build stage
 FROM node:22-alpine AS build
 WORKDIR /app
 COPY package*.json ./
@@ -7,7 +7,7 @@ COPY tsconfig.json ./
 COPY src ./src
 RUN npx tsc && npm prune --omit=dev
 
-# Run stage: only compiled code + production dependencies
+# run stage
 FROM node:22-alpine
 ENV NODE_ENV=production
 WORKDIR /app

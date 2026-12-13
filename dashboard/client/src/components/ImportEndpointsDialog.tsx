@@ -1,9 +1,4 @@
-/**
- * Bulk import window: shows the imported file as editable text, counts invalid records live
- * ("5/30" = 5 invalid out of 30), puts the cursor straight on the first invalid record, and
- * "Next invalid" jumps to the next one. "Add endpoints" turns green and becomes clickable
- * once nothing is invalid; it then adds every record, one by one.
- */
+// import dialog
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { ApiError, createEndpoint } from "../api/endpoints";
 import { keepRecords, lineOf, parseImport, type ImportKind, type ImportRecord } from "../utils/endpointImport";
@@ -12,10 +7,8 @@ interface Props {
   fileName: string;
   kind: ImportKind;
   initialText: string;
-  /** URLs already monitored, so they are flagged before anything is sent. */
   existingUrls: string[];
   onClose: () => void;
-  /** Called after an import run that added at least one endpoint. */
   onImported: (added: number) => Promise<void> | void;
 }
 
@@ -23,7 +16,7 @@ const RATE_LIMIT_WAIT_MS = 15_000;
 const MAX_RATE_LIMIT_WAITS = 8;
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms));
 
-/** The record the cursor is in (or the nearest one after it). */
+// record at cursor
 function recordAt(records: ImportRecord[], pos: number): ImportRecord | null {
   return records.find(r => pos >= r.start && pos <= r.end) ?? null;
 }
@@ -34,7 +27,7 @@ export function ImportEndpointsDialog({ fileName, kind, initialText, existingUrl
   const [serverErrors, setServerErrors] = useState<Map<string, string>>(new Map());
   const [progress, setProgress] = useState<string | null>(null);
   const [summary, setSummary] = useState<string | null>(null);
-  /** Bumped whenever the cursor should jump to the first invalid record (open, after a run). */
+  // jump to invalid record
   const [jump, setJump] = useState(0);
   const area = useRef<HTMLTextAreaElement>(null);
   const cancelled = useRef(false);
@@ -46,7 +39,7 @@ export function ImportEndpointsDialog({ fileName, kind, initialText, existingUrl
   const busy = progress !== null;
   const current = recordAt(parsed.records, caret);
 
-  /** Puts the cursor at `pos` and scrolls the box so that line is in view. */
+  // move cursor
   function moveTo(pos: number) {
     const el = area.current;
     if (!el) return;
@@ -62,16 +55,15 @@ export function ImportEndpointsDialog({ fileName, kind, initialText, existingUrl
     if (!invalid.length) return;
     const from = area.current?.selectionStart ?? caret;
     const inside = recordAt(parsed.records, from);
-    // Skip past the record the cursor is in, then wrap around to the top.
+    // next invalid record
     const after = invalid.find(r => r.start > (inside ? inside.end - 1 : from)) ?? invalid[0];
     moveTo(after.focus);
   }
 
-  // Open straight on the first invalid record (not on record 1 when record 1 is fine).
+  // open on first invalid record
   useLayoutEffect(() => {
     if (invalid.length) moveTo(invalid[0].focus);
     else area.current?.focus();
-    // Only when the window opens or the text is replaced after an import run.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [jump]);
 
@@ -114,7 +106,7 @@ export function ImportEndpointsDialog({ fileName, kind, initialText, existingUrl
     setProgress(null);
     if (added > 0) await onImported(added);
     if (!failed.length) { onClose(); return; }
-    // Keep only the records the backend refused, each with its reason, so they can be fixed.
+    // keep failed records
     setServerErrors(new Map(failed.map(f => [f.r.raw, f.msg])));
     setText(keepRecords(parsed, failed.map(f => f.r), text));
     setSummary(`${added} added. ${failed.length} couldn't be added. They are listed below with the reason.`);

@@ -5,8 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ApiCheckRow, ApiEndpointRow } from "../api/backend";
 import { useMonitoringData } from "./useMonitoringData";
 
-/* A fake backend that behaves like the real one: /api/checks is NEWEST FIRST, supports
- * start_date / end_date (MySQL DATETIME text, UTC), limit (max 5000) and offset. */
+// fake backend
 interface Fake { endpoints: ApiEndpointRow[]; checks: ApiCheckRow[]; failing: boolean; log: URL[] }
 const utc = (s: string) => Date.parse(s.replace(" ", "T") + "Z");
 const iso = (ms: number) => new Date(Math.floor(ms / 1000) * 1000).toISOString();   // DB resolution = 1 s
@@ -44,7 +43,7 @@ const H = 3_600_000;
 beforeEach(() => {
   nextCheckId = 1;
   const now = Date.now();
-  // 12,000 checks spread over the last 20 hours -> needs 3 pages (5000 + 5000 + 2000)
+  // 12,000 checks over 20 hours
   fake = { endpoints: [endpointRow], checks: Array.from({ length: 12_000 }, (_, i) => row(now - i * 6_000)), failing: false, log: [] };
   install(fake);
 });
@@ -121,7 +120,7 @@ describe("useMonitoringData against a backend that returns newest-first pages", 
     expect(result.current.checkCount).toBe(15_000);
     const ext = checkCalls(fake).slice(before);
     expect(ext).toHaveLength(1);
-    expect(ext[0].searchParams.get("end_date")).toBeTruthy();             // bounded above: does not re-fetch what it already has
+    expect(ext[0].searchParams.get("end_date")).toBeTruthy();
     expect(snap.coverageStartMs).toBeLessThanOrEqual(now - 4 * 24 * H + 1);
 
     const again = checkCalls(fake).length;
@@ -145,7 +144,7 @@ describe("useMonitoringData against a backend that returns newest-first pages", 
     expect(result.current.checkCount).toBe(6_000);
     const list = result.current.byEndpoint.get(1)!;
     expect(list[list.length - 1].ts).toBeGreaterThan(Date.now() - 60_000);       // newest present
-    expect(result.current.coverageStartMs!).toBeGreaterThan(Date.now() - 24 * H); // honest about the shorter coverage
+    expect(result.current.coverageStartMs!).toBeGreaterThan(Date.now() - 24 * H);
   });
 
   it("survives React StrictMode's development double-mount without duplicating data", async () => {

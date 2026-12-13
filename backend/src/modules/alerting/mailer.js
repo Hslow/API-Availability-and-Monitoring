@@ -6,9 +6,7 @@ const emailLog = require('./emailLog.service');
 const { describeSmtpError } = require('./smtp');
 const { formatLocalTime } = require('../../utils/time');
 
-// Alerts are sent over SMTP through Gmail only (checked in smtp.js before sending). The sending
-// account can change at runtime (Email settings in the dashboard), so the transporter is
-// rebuilt whenever the account in effect changes - no backend restart needed.
+// mail transporter
 let transporter = null;
 let transporterFor = null;
 
@@ -30,10 +28,7 @@ function getTransporter(cfg = effectiveSmtp()) {
   return transporter;
 }
 
-/**
- * Signs in to Gmail with the given account WITHOUT sending anything - used by Email settings
- * to check an App password before saving it. Rejects with Nodemailer's error on failure.
- */
+// verify Gmail login
 async function verifyLogin(cfg, timeoutMs = 15_000) {
   const t = buildTransport(cfg);
   let timer;
@@ -53,14 +48,13 @@ async function verifyLogin(cfg, timeoutMs = 15_000) {
 async function deliver(cfg, message) {
   const status = smtpStatus(cfg);
   if (!status.configured) throw new SmtpNotConfiguredError(status.problem);
-  // Recipient rule (separate from which account sends): alerts only go to Google-hosted
-  // mailboxes. Checked again at send time, since a domain can move away from Google later.
+  // recipient check
   const mailbox = await checkGoogleMailbox(message.to);
   if (!mailbox.google) throw new NotGoogleRecipientError(mailbox.reason);
   await getTransporter(cfg).sendMail({ from: { name: cfg.fromName, address: fromAddress(cfg) }, ...message });
 }
 
-/** Sends one email and records the attempt (encrypted) in the email log, sent or failed. */
+// send email
 async function send(message, meta) {
   const cfg = effectiveSmtp();
   const entry = { kind: meta.kind, endpointId: meta.endpointId ?? null, recipient: message.to, sender: cfg.user || null, subject: message.subject };
@@ -73,7 +67,7 @@ async function send(message, meta) {
   await emailLog.record({ ...entry, status: 'sent' });
 }
 
-// FR14: email notification containing endpoint name, failure reason, and timestamp
+// alert email
 async function sendAlertEmail({ to, endpointId, endpointUrl, failureReason, timestamp, consecutiveFailures }) {
   const text = [
     `Endpoint: ${endpointUrl}`,
@@ -86,8 +80,7 @@ async function sendAlertEmail({ to, endpointId, endpointUrl, failureReason, time
   await send({ to, subject: `[API Monitor] Alert: ${endpointUrl} is failing`, text }, { kind: 'alert', endpointId });
 }
 
-// Recovery notice: sent once when an endpoint that triggered an alert starts passing checks
-// again, so the recipient knows the outage is over without having to open the dashboard.
+// recovery email
 async function sendRecoveryEmail({ to, endpointId, endpointUrl, timestamp, downSince }) {
   const lines = [`Endpoint: ${endpointUrl}`, `Status: UP (recovered)`, `Recovered at: ${formatLocalTime(timestamp)}`];
   const since = downSince ? new Date(downSince) : null;
@@ -100,8 +93,7 @@ async function sendRecoveryEmail({ to, endpointId, endpointUrl, timestamp, downS
   await send({ to, subject: `[API Monitor] Recovered: ${endpointUrl} is back up`, text: lines.join('\n') }, { kind: 'recovery', endpointId });
 }
 
-// "Send test email" in the dashboard: proves the sending account works and that mail reaches
-// the exact address entered for an endpoint, without waiting for a real outage.
+// test email
 async function sendTestEmail({ to, endpointUrl }) {
   const text = [
     'This is a test message from your API monitoring system.',

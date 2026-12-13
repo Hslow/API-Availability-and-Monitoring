@@ -1,7 +1,4 @@
-/**
- * Sends the ALREADY-FETCHED data to the report-service (FR7, FR8).
- * Note: this file never calls the backend - only the report-service.
- */
+// report API
 import type { ReportPayload } from "../types";
 
 export async function downloadReport(

@@ -7,11 +7,7 @@ services:
       MYSQL_DATABASE: ${DB_NAME:-monitoring}
       MYSQL_USER: ${DB_USER:-monitor_user}
       MYSQL_PASSWORD: ${DB_PASSWORD:-change_me}
-    # OWASP API8 (Security Misconfiguration): MySQL is reachable from the 'backend'
-    # container over the Docker network without this. Publishing 3306 to the host as
-    # well only widens the attack surface (anything on the host's network can then reach
-    # it). Uncomment only for local debugging with a MySQL client from the host, and
-    # never leave it uncommented on a real deployment.
+    # local debugging only
     # ports:
     #   - "3306:3306"
     volumes:

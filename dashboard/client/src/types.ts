@@ -1,21 +1,13 @@
-/**
- * Data model used INSIDE the dashboard.
- *
- * The backend's JSON uses snake_case column names (endpoint_id, response_time,
- * classification ...) and has no display name or "isUp" flag. `api/backend.ts` converts
- * those rows into the shapes below exactly once, at the edge, so every component and
- * calculation works with one clean model. If the backend's JSON ever changes, only
- * `api/backend.ts` needs updating (NFR5).
- */
+// dashboard types
 
-/** The four result classes the backend stores for every health check. */
+// check result classes
 export type Classification = "success" | "4xx" | "5xx" | "timeout";
 
-/** The most recent check of an endpoint, as joined onto GET /api/endpoints. */
+// latest check
 export interface LatestCheck {
   timestamp: string;          // ISO 8601, UTC
-  ts: number;                 // same instant as epoch milliseconds
-  statusCode: number | null;  // null when the request never got a response
+  ts: number;
+  statusCode: number | null;
   responseTimeMs: number;
   classification: Classification;
   isUp: boolean;              // classification === "success"
@@ -23,13 +15,13 @@ export interface LatestCheck {
 
 export interface MonitoredEndpoint {
   id: number;
-  name: string;               // derived from the URL - the backend has no name column
+  name: string;
   url: string;
   method: string;
   intervalSeconds: number;
-  enabled: boolean;           // false = monitoring paused in the backend
-  alertEmail: string | null;  // where failure alerts for this endpoint are emailed
-  alertThreshold: number;     // consecutive failed checks before an alert is raised (default 3)
+  enabled: boolean;
+  alertEmail: string | null;
+  alertThreshold: number;
   lastCheck: LatestCheck | null;
 }
 
@@ -37,14 +29,14 @@ export interface CheckResult {
   id: number;
   endpointId: number;
   timestamp: string;          // ISO 8601, UTC
-  ts: number;                 // epoch ms, parsed once so calculations never re-parse strings
+  ts: number;
   statusCode: number | null;
   responseTimeMs: number;
   classification: Classification;
   isUp: boolean;
 }
 
-/** SLA settings configured by the user (FR5). */
+// SLA settings
 export interface SlaThresholds {
   maxResponseTimeMs: number;
   minUptimePercent: number;
@@ -61,10 +53,10 @@ export interface SlaBreach {
 
 export type ReportMetric = "uptime" | "avgResponse" | "slaBreaches";
 
-/** What the user narrowed the report down to (FR6). */
+// report scope
 export interface ReportScope {
   endpointIds: number[];
-  from: string;   // YYYY-MM-DD (the user's local calendar day)
+  from: string;
   to: string;     // YYYY-MM-DD
   metrics: ReportMetric[];
 }
@@ -79,10 +71,7 @@ export interface SummaryRow {
   failedChecks: number;
 }
 
-/* ------------------------------------------------------------------------------------
- * What is sent to the report-service. It is a deliberately small, stable shape of its own
- * (no `ts`, no `lastCheck`), so the report-service never depends on the backend's schema.
- * --------------------------------------------------------------------------------- */
+// report payload
 export interface ReportEndpoint { id: number; name: string; url: string }
 
 export interface ReportCheck {
@@ -103,6 +92,5 @@ export interface ReportPayload {
   summary: SummaryRow[];
   breaches: SlaBreach[];
   generatedAt: string;
-  /** The browser's IANA time zone (e.g. "Asia/Kuala_Lumpur"); report times are shown in it. */
   timeZone?: string;
 }

@@ -1,10 +1,10 @@
-// Dashboard integration coverage: the opt-in /reports pass-through and the CSP fix.
+// dashboard integration tests
 jest.mock('../../src/config/db', () => ({ execute: jest.fn().mockResolvedValue([[]]), query: jest.fn() }));
 
 const http = require('http');
 const request = require('supertest');
 
-// A stand-in for the dashboard's report-generation service.
+// fake report service
 function startFakeReportService() {
   const seen = { requests: [] };
   const server = http.createServer((req, res) => {

@@ -1,6 +1,4 @@
-// Copies the built dashboard (dashboard/client/dist) into backend/public, which is where the
-// backend serves the frontend from. Cross-platform (no `cp -r` / `xcopy` needed).
-// Keeps backend/public/README.md (the attach-point note) and removes any previous build.
+// copy dashboard build to backend
 import { cpSync, existsSync, mkdirSync, readdirSync, rmSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import path from "node:path";

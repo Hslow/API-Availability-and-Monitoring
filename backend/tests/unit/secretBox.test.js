@@ -1,4 +1,4 @@
-// Encryption at rest (AES-256-GCM, per-purpose HKDF keys). The key comes from tests/setupEnv.js.
+// encryption tests
 const crypto = require('crypto');
 const { seal, open, isSealed, _resetKeyCache } = require('../../src/modules/settings/secretBox');
 const { maskEmail } = require('../../src/utils/maskEmail');

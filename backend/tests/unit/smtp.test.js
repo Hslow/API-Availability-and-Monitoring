@@ -1,6 +1,6 @@
-// Alert email is sent over SMTP through Gmail only.
-delete process.env.SMTP_HOST;          // empty -> defaults to smtp.gmail.com
-delete process.env.SMTP_PORT;          // empty -> 587 (465 is often blocked)
+// SMTP tests
+delete process.env.SMTP_HOST;
+delete process.env.SMTP_PORT;
 delete process.env.SMTP_SECURE;        // empty -> follows the port
 process.env.SMTP_USER = 'monitor.bot@gmail.com';
 process.env.SMTP_PASSWORD = 'abcd efgh ijkl mnop';
@@ -13,7 +13,7 @@ jest.mock('../../src/modules/alerting/googleMailbox', () => ({
   ...jest.requireActual('../../src/modules/alerting/googleMailbox'),
   checkGoogleMailbox: jest.fn().mockResolvedValue({ google: true, provider: 'gmail' }),
 }));
-// No database in unit tests: the email log is checked through this mock.
+// mock email log
 jest.mock('../../src/modules/alerting/emailLog.service', () => ({ record: jest.fn().mockResolvedValue(undefined) }));
 
 const nodemailer = require('nodemailer');

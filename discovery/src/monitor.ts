@@ -1,19 +1,11 @@
-/**
- * The engine. Every cycle (default 30 s):
- *   1. scan the loopback ports,
- *   2. identify any newly opened HTTP service and find its endpoints,
- *   3. health-check every known endpoint,
- *   4. keep a short history so the UI can show uptime and a latency trend.
- * Services that disappear stay on the list as DOWN for a while (a crashed API is exactly what you
- * want to notice) and are forgotten after FORGET_AFTER_MINUTES.
- */
+// monitoring engine
 import type { Config, LoopbackHost } from "./config.js";
 import { identifyService, type EndpointMode, type EndpointSpec, type ServiceInfo, type ServiceKind } from "./discovery.js";
 import { classify, HEALTH_RANK, isAvailable, type Health } from "./health.js";
 import { httpProbe, type ProbeResult } from "./probe.js";
 import { scanLoopback } from "./scanner.js";
 
-/* ----------------------------------------------------------------------- public view types */
+// public types
 export interface EndpointView {
   path: string;
   url: string;
@@ -22,10 +14,10 @@ export interface EndpointView {
   statusCode: number | null;
   ms: number | null;
   note?: string;
-  uptimePercent: number | null;   // share of kept checks where it answered correctly
+  uptimePercent: number | null;
   checks: number;
-  since: number;                  // when the current health state began (epoch ms)
-  spark: (number | null)[];       // recent response times; null where it was down
+  since: number;
+  spark: (number | null)[];
 }
 export interface ServiceView {
   port: number;
@@ -33,7 +25,7 @@ export interface ServiceView {
   url: string;
   kind: ServiceKind;
   server?: string;
-  health: Health;                 // the worst state among its endpoints
+  health: Health;
   firstSeen: number;
   lastSeen: number | null;        // last time its port was open
   endpoints: EndpointView[];
@@ -49,7 +41,7 @@ export interface StatusView {
   services: ServiceView[];
 }
 
-/* ------------------------------------------------------------------------------ internals */
+// internal state
 interface Sample { t: number; health: Health; statusCode: number | null; ms: number | null; note?: string }
 interface EndpointState { spec: EndpointSpec; samples: Sample[]; since: number }
 interface ServiceState {
@@ -88,7 +80,7 @@ export class Monitor {
     this.startedAt = this.deps.now();
   }
 
-  /* --------------------------------------------------------------------------- scheduling */
+  // start and stop
   start(): void { void this.loop(); }
   stop(): void { this.stopped = true; this.wake?.(); }
 
@@ -105,7 +97,7 @@ export class Monitor {
     }
   }
 
-  /** "Scan now" button. Ignored while a cycle is running or one just started (protects the services). */
+  // scan now
   triggerScan(): { started: boolean; reason?: string } {
     if (this.running) return { started: false, reason: "a scan is already running" };
     if (this.lastCycleStartedAt !== null && this.deps.now() - this.lastCycleStartedAt < 3000) {
@@ -115,7 +107,7 @@ export class Monitor {
     return { started: true };
   }
 
-  /* ------------------------------------------------------------------------------ a cycle */
+  // monitoring cycle
   async runCycle(): Promise<void> {
     if (this.running) return;
     this.running = true;
@@ -125,7 +117,7 @@ export class Monitor {
       const ports = this.cfg.scanPorts.filter(p => p !== this.selfPort);
       const open = await this.deps.scan(ports, { timeoutMs: this.cfg.connectTimeoutMs, concurrency: this.cfg.maxScanConcurrency });
 
-      // 1) identify new (or due-for-recheck) open ports
+      // identify services
       const toIdentify: Array<[number, LoopbackHost]> = [];
       for (const [port, host] of open) {
         const svc = this.services.get(port);
@@ -143,7 +135,7 @@ export class Monitor {
         this.merge(port, host, info, startedAt);
       });
 
-      // 2) health-check every endpoint of every known service
+      // check endpoints
       const jobs: Array<{ svc: ServiceState; ep: EndpointState }> = [];
       for (const svc of this.services.values()) for (const ep of svc.endpoints.values()) jobs.push({ svc, ep });
       await pool(jobs, this.cfg.maxProbeConcurrency, async ({ svc, ep }) => {
@@ -154,7 +146,7 @@ export class Monitor {
         this.record(ep, result, this.deps.now());
       });
 
-      // 3) forget services that have been gone for a long time
+      // remove old services
       for (const [port, svc] of this.services) {
         if (open.has(port)) continue;
         svc.closedSince ??= startedAt;
@@ -189,7 +181,7 @@ export class Monitor {
     if (ep.samples.length > this.cfg.historySize) ep.samples.splice(0, ep.samples.length - this.cfg.historySize);
   }
 
-  /* ------------------------------------------------------------------------------- views */
+  // status view
   getStatus(): StatusView {
     const now = this.deps.now();
     const services: ServiceView[] = [];
@@ -199,7 +191,7 @@ export class Monitor {
       const endpoints: EndpointView[] = [];
       for (const ep of svc.endpoints.values()) {
         const last = ep.samples[ep.samples.length - 1];
-        if (!last) continue;                                   // identified, first check still pending
+        if (!last) continue;
         const available = ep.samples.filter(s => isAvailable(s.health)).length;
         endpoints.push({
           path: ep.spec.path,

@@ -1,4 +1,4 @@
-/** Tiny response-time trend. A gap and a red mark where the endpoint did not answer. */
+// response time sparkline
 interface Props { values: (number | null)[]; width?: number; height?: number }
 
 export function Sparkline({ values, width = 96, height = 24 }: Props) {

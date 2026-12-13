@@ -1,14 +1,8 @@
-// Alert email is sent over SMTP through GMAIL ONLY (smtp.gmail.com).
-// The SENDING ACCOUNT is normally set in the dashboard (Email settings): Gmail address + App
-// password, stored encrypted (modules/settings). As a fallback it can come from backend/.env
-// (SMTP_USER / SMTP_PASSWORD). SMTP_HOST / SMTP_PORT / SMTP_SECURE default to Gmail and any
-// other server is refused.
-// This module only checks those settings and explains failures in plain language; the
-// sending itself is in mailer.js.
+// SMTP settings
 const { effectiveSmtp, getLoadProblem } = require('../settings/emailSettings.service');
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-// Values shipped in .env.example - treated as "not filled in yet".
+// placeholder values
 const PLACEHOLDER_HOST = /(^|\.)example\.(com|org|net)$/i;
 const PLACEHOLDER_VALUES = new Set(['your_smtp_user', 'your_smtp_password', 'youraddress@gmail.com', 'change_me']);
 
@@ -17,15 +11,15 @@ const GMAIL_PORTS = new Set([465, 587]);
 const APP_PASSWORD_HELP = 'Google Account > Security > 2-Step Verification (turn on) > App passwords';
 const OPEN_SETTINGS = 'Open Email settings at the top of the dashboard to set it up.';
 
-/** The address mail is sent from: the sending account (or ALERT_FROM_EMAIL for an .env sender). */
+// sender address
 function fromAddress(cfg = effectiveSmtp()) {
   return cfg.source === 'dashboard' ? cfg.user : cfg.fromEmail || cfg.user;
 }
 
-/** Is a usable Gmail sender set up? Returns a plain-language problem when it isn't. */
+// SMTP status
 function smtpStatus(cfg = effectiveSmtp()) {
   const { host, port, secure, user, password } = cfg;
-  // Server settings: only ever come from .env (operator setting), so name the variables.
+  // server settings
   if (!isGmail(host) || PLACEHOLDER_HOST.test(host)) {
     return { configured: false, problem: `Alert email can only be sent through Gmail, but SMTP_HOST in backend/.env is "${host}". Set it to smtp.gmail.com (or leave it empty).` };
   }
@@ -35,7 +29,7 @@ function smtpStatus(cfg = effectiveSmtp()) {
   if (secure !== (port === 465)) {
     return { configured: false, problem: 'SMTP_SECURE in backend/.env does not match the port: Gmail needs true on 465 and false on 587. Leaving it empty picks the right one.' };
   }
-  // Sending account.
+  // sending account
   const loadProblem = getLoadProblem();
   if (loadProblem && cfg.source !== 'dashboard') return { configured: false, problem: loadProblem };
   if (!user || PLACEHOLDER_VALUES.has(user)) {
@@ -60,7 +54,7 @@ function smtpStatus(cfg = effectiveSmtp()) {
   return { configured: true, problem: null };
 }
 
-/** Turns a Nodemailer/SMTP error into a message that says what to fix. */
+// SMTP error messages
 function describeSmtpError(err, cfg = effectiveSmtp()) {
   const { host, port, user } = cfg;
   const code = err && err.code;
@@ -70,7 +64,7 @@ function describeSmtpError(err, cfg = effectiveSmtp()) {
     return `Gmail rejected the sign-in for ${user}. The App password may be wrong, revoked, or made for a different Google account. ` +
       `Create a new one (${APP_PASSWORD_HELP}) and enter it in Email settings.`;
   }
-  // TLS mode doesn't match the port (e.g. SMTP_SECURE=true on 587, or false on 465).
+  // TLS mode mismatch
   if (/wrong version number|ssl3_get_record|greeting never received|unexpected socket close/i.test(text)) {
     return `Connected to Gmail (${host}:${port}) but the encryption setting does not match the port. In backend/.env leave SMTP_SECURE empty, or use 465 with true / 587 with false.`;
   }
@@ -94,7 +88,6 @@ function describeSmtpError(err, cfg = effectiveSmtp()) {
 }
 
 class SmtpNotConfiguredError extends Error {}
-// Its message is already written for a person; no SMTP error translation needed.
 SmtpNotConfiguredError.prototype.isConfigProblem = true;
 
 module.exports = { smtpStatus, describeSmtpError, fromAddress, isGmail, SmtpNotConfiguredError, APP_PASSWORD_HELP };

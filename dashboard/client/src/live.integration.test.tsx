@@ -1,14 +1,5 @@
 // @vitest-environment jsdom
-/**
- * LIVE end-to-end test: mounts the real <App/> against a REAL running backend (MySQL + health
- * checks) and compares what the dashboard shows with independent SQL ground truth.
- *
- * Skipped unless LIVE_BACKEND_URL is set, so `npm test` stays fast and offline. The expected
- * values come from environment variables prepared by scripts/live-check.sh (which queries MySQL
- * directly, never through the dashboard's own code).
- *
- *   LIVE_BACKEND_URL=http://localhost:3000   (the backend; /reports is proxied to the report service)
- */
+// live end-to-end test
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import App from "./App";
@@ -16,7 +7,7 @@ import App from "./App";
 const BASE = process.env.LIVE_BACKEND_URL;
 const num = (k: string) => Number(process.env[k]);
 
-// Chart.js needs a real <canvas>; jsdom has none. Capture what would be drawn instead.
+// mock charts
 const chartProps: Array<{ data: { labels: string[]; datasets: Array<{ data: Array<number | null> }> } }> = [];
 vi.mock("react-chartjs-2", () => ({ Line: (p: never) => { chartProps.push(p); return null; } }));
 
@@ -42,7 +33,7 @@ describe.skipIf(!BASE)("LIVE: dashboard against the real backend", () => {
     render(<App />);
     await screen.findByText("api.example.com/status", {}, { timeout: 30_000 });
 
-    // Duplicate host/path names are disambiguated (3 endpoints share localhost:5000/health)
+    // duplicate names
     const healthy = card("localhost:5000/health (#2)");
     const notFound = card("localhost:5000/this-page-does-not-exist");
     const unreachable = card("api.example.com/status");
@@ -57,13 +48,11 @@ describe.skipIf(!BASE)("LIVE: dashboard against the real backend", () => {
     expect(within(paused).getByText("PAUSED")).toBeTruthy();            // enabled = 0 in the backend
     expect(within(never).getByText("NO DATA")).toBeTruthy();            // registered, never checked
 
-    // The number on screen must equal an independent SQL calculation.
+    // uptime matches database
     await waitFor(() => expect(Math.abs(pct(field(healthy, "Uptime (24h)")) - num("EXPECT_EP2_UPTIME_24H"))).toBeLessThan(0.6));
     expect(pct(field(notFound, "Uptime (24h)"))).toBe(0);
     expect(pct(field(unreachable, "Uptime (24h)"))).toBe(0);
-    // ABSOLUTE-time sanity (not just self-consistency): the backend checks this endpoint every
-    // 30 s, so its newest check must be recent. A timezone bug that shifts times by the UTC
-    // offset would make this read "8 h ago" and trigger the "no check received" warning.
+    // last check time
     expect(field(healthy, "Last check")).toMatch(/^\d+s ago$|^[01] min ago$/);
     expect(within(healthy).queryByText(/No check received/)).toBeNull();
     expect(within(healthy).getByText(/every 30s/)).toBeTruthy();
@@ -93,7 +82,7 @@ describe.skipIf(!BASE)("LIVE: dashboard against the real backend", () => {
     expect(csv.length - 1).toBe(expected);                              // header + one line per check
     const body = csv.slice(1);
     expect(body.every(l => l.includes("localhost:5000/health (#2)") || l.includes("this-page-does-not-exist"))).toBe(true);
-    // Timestamps in the file must lie inside the user's LOCAL day range (UTC+8 here).
+    // local day range
     const times = body.map(l => Date.parse(l.split(",")[0].replace(/"/g, "")));
     expect(Math.min(...times)).toBeGreaterThanOrEqual(num("EXPECT_FROM_UTC_MS"));
     expect(Math.max(...times)).toBeLessThanOrEqual(num("EXPECT_TO_UTC_MS"));
@@ -126,7 +115,7 @@ describe.skipIf(!BASE)("LIVE: dashboard against the real backend", () => {
     fireEvent.click(screen.getByRole("button", { name: /Latency & SLA/ }));
     await screen.findByText(/SLA breaches \(/);
     expect(screen.getAllByText(/Uptime 0% is below 99.5% \(24h\)/).length).toBeGreaterThanOrEqual(2);   // 404 page + unreachable host
-    // Paused endpoint (98% history, but disabled) must NOT raise a breach
+    // paused endpoint has no breach
     expect(screen.queryByText("localhost:5000/health?paused=1", { selector: "strong" })).toBeNull();
 
     const last = chartProps[chartProps.length - 1];

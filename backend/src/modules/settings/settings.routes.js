@@ -7,8 +7,7 @@ const router = express.Router();
 
 router.get('/email', asyncHandler(controller.getEmail));
 router.get('/email/log', asyncHandler(controller.getEmailLog));
-// Saving signs in to Gmail with the submitted password - throttled so it can't be used to guess
-// passwords (or get the Gmail account locked by repeated failed logins).
+// save email settings
 router.put('/email', settingsLimiter, asyncHandler(controller.putEmail));
 router.delete('/email', settingsLimiter, asyncHandler(controller.deleteEmail));
 

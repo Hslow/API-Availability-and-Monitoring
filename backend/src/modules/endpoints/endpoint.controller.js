@@ -4,8 +4,7 @@ const { sendTestEmail } = require('../alerting/mailer');
 const { smtpStatus, describeSmtpError, fromAddress } = require('../alerting/smtp');
 const { checkGoogleMailbox, MailboxCheckUnavailableError, GOOGLE_ONLY_HINT } = require('../alerting/googleMailbox');
 
-// Alerts are only ever emailed to Google-hosted mailboxes (Gmail or Google Workspace).
-// Returns null when `email` is acceptable, otherwise { status, body } to send back.
+// recipient check
 async function googleRecipientProblem(email) {
   try {
     const result = await checkGoogleMailbox(email);
@@ -28,15 +27,14 @@ const { assertSafeTarget, SsrfValidationError } = require('../healthcheck/ssrfGu
 const { probeEndpoint } = require('../healthcheck/healthCheck.service');
 const env = require('../../config/env');
 
-// POST /api/endpoints - FR1 (Endpoint Registration), FR2 (Input Validation)
+// POST /api/endpoints
 async function register(req, res) {
   const { valid, errors, value } = validateEndpointInput(req.body);
   if (!valid) {
     return res.status(400).json({ error: true, message: 'Validation failed', details: errors });
   }
 
-  // OWASP API4: cap total registered endpoints well above the documented 100-endpoint
-  // target (NFR3) so registration can't grow the scheduler's workload unboundedly.
+  // endpoint limit
   if ((await service.countEndpoints()) >= env.maxEndpoints) {
     return res.status(429).json({
       error: true,
@@ -48,7 +46,7 @@ async function register(req, res) {
     return res.status(409).json({ error: true, message: 'An endpoint with this URL is already registered' });
   }
 
-  // OWASP API7 (SSRF): reject targets that resolve to private/internal/reserved addresses
+  // SSRF check
   try {
     await assertSafeTarget(value.url);
   } catch (err) {
@@ -63,11 +61,7 @@ async function register(req, res) {
     if (problem) return res.status(problem.status).json(problem.body);
   }
 
-  // Documentation/requirements-compliance pass finding: the urlExists() check above and
-  // this INSERT are two separate round trips, so two near-simultaneous registrations for
-  // the same URL can both pass the check above and race into createEndpoint(). Without
-  // this, the loser gets an unhandled 500 instead of the documented 409 - see
-  // endpoint.service.js for the full explanation and a live-verified reproduction.
+  // create endpoint
   let endpoint;
   try {
     endpoint = await service.createEndpoint(value);
@@ -81,10 +75,7 @@ async function register(req, res) {
   res.status(201).json(endpoint);
 }
 
-// GET /api/endpoints - FR3 (Endpoint Retrieval) + Use Case 4 (list with current status).
-// Section 3.4.1.1 and Section 3.6.6/4.3.3.4 both describe this as the same GET /api/endpoints
-// route (one via Endpoint Management, one via REST Data API); it is implemented once here,
-// returning each endpoint joined with its most recent check result.
+// GET /api/endpoints
 async function list(req, res) {
   const endpoints = await dataService.getEndpointsWithStatus();
   res.json(endpoints);
@@ -96,7 +87,7 @@ async function getOne(req, res) {
   res.json(endpoint);
 }
 
-// PUT /api/endpoints/:id - FR4 (Endpoint Update)
+// PUT /api/endpoints/:id
 async function update(req, res) {
   const existing = await service.getEndpointById(req.params.id);
   if (!existing) return res.status(404).json({ error: true, message: 'Endpoint not found' });
@@ -137,8 +128,7 @@ async function update(req, res) {
   res.json(updated);
 }
 
-// DELETE /api/endpoints/:id - FR5 (Endpoint Deletion). CASCADE in the schema removes
-// associated checks/alerts; the scheduler and in-memory alert state are cleared too.
+// DELETE /api/endpoints/:id
 async function remove(req, res) {
   const existing = await service.getEndpointById(req.params.id);
   if (!existing) return res.status(404).json({ error: true, message: 'Endpoint not found' });
@@ -148,10 +138,7 @@ async function remove(req, res) {
   res.status(204).send();
 }
 
-// POST /api/endpoints/test - "Test now": send ONE request to a URL before (or without)
-// saving it, like Postman's Send. Same validation and SSRF guard as registration, but
-// nothing is stored, scheduled or alerted on. check_interval is not needed to test, so
-// only url/http_method/custom_headers are validated.
+// POST /api/endpoints/test
 async function test(req, res) {
   const body = req.body && typeof req.body === 'object' && !Array.isArray(req.body) ? req.body : {};
   const { valid, errors, value } = validateEndpointInput(
@@ -188,8 +175,7 @@ async function test(req, res) {
   });
 }
 
-// POST /api/endpoints/test-email - "Send test email": sends one message to exactly the
-// address entered, so the user can confirm alert delivery (and the SMTP settings) up front.
+// POST /api/endpoints/test-email
 async function testEmail(req, res) {
   const body = req.body && typeof req.body === 'object' && !Array.isArray(req.body) ? req.body : {};
   const raw = typeof body.alert_email === 'string' ? body.alert_email.trim() : '';

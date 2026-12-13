@@ -1,4 +1,4 @@
-/** Small display helpers (kept out of components so they can be tested). */
+// display helpers
 
 export function formatInterval(seconds: number): string {
   if (seconds < 60) return `${seconds}s`;

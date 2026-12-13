@@ -1,4 +1,4 @@
-// Combined product: ALLOW_LOOPBACK_TARGETS opens 127.0.0.0/8 and ::1 ONLY.
+// loopback option tests
 jest.mock('dns', () => ({ promises: { lookup: jest.fn() } }));
 const dns = require('dns').promises;
 const { assertSafeTarget, isLoopbackIp } = require('../../src/modules/healthcheck/ssrfGuard');

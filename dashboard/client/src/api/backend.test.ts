@@ -9,7 +9,7 @@ import { chk, resetIds } from "../testUtils";
 beforeEach(resetIds);
 afterEach(() => vi.unstubAllGlobals());
 
-// Shapes copied from what the real backend returns (verified against GET /api/endpoints, /api/checks).
+// sample API rows
 const epRow = (over: Partial<ApiEndpointRow> = {}): ApiEndpointRow => ({
   endpoint_id: 1, url: "https://jsonplaceholder.typicode.com/posts/1", http_method: "GET",
   check_interval: 300, enabled: 1, status_code: 200, response_time: 142,

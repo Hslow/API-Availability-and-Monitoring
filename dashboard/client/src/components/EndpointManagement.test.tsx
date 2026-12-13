@@ -183,7 +183,7 @@ describe("StatusBoard: managing endpoints", () => {
     render(<StatusBoard endpoints={[ep(7)]} byEndpoint={new Map()} window="24h" onChanged={onChanged} />);
     click("Delete");
     expect(calls).toHaveLength(0);
-    click("Delete");          // the confirm button replaces the card actions
+    click("Delete");
     await flush();
     expect(calls).toEqual([{ url: "/api/endpoints/7", method: "DELETE", body: undefined }]);
     expect(onChanged).toHaveBeenCalled();

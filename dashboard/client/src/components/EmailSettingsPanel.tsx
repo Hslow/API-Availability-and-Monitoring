@@ -1,8 +1,4 @@
-/**
- * "Email settings": choose the Gmail account that SENDS alert emails, without editing files.
- *  - The App password is checked with Gmail before it is saved (so typos are caught at once).
- *  - It is stored encrypted on the server and never shown again or sent back to this page.
- */
+// email settings panel
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { isEmail } from "../api/endpoints";
 import {
@@ -31,7 +27,7 @@ export function EmailSettingsPanel({ status, onClose, onChanged }: Props) {
 
   useEffect(() => { firstField.current?.focus(); }, []);
 
-  // Recent emails (alerts + test emails): proof of what was actually sent, and why not if it failed.
+  // recent emails
   const [log, setLog] = useState<EmailLogEntry[] | null>(null);
   const [logError, setLogError] = useState<string | null>(null);
   const refreshLog = () => {
@@ -60,7 +56,7 @@ export function EmailSettingsPanel({ status, onClose, onChanged }: Props) {
     setBusy("save");
     try {
       const s = await saveEmailSettings(address, password);
-      setPassword("");                  // don't keep the secret in the page any longer than needed
+      setPassword("");
       setShow(false);
       onChanged(s);
       setResult({ ok: true, text: `Signed in to Gmail successfully. Alert emails will now be sent from ${s.sender}.` });

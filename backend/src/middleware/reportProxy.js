@@ -2,19 +2,9 @@ const http = require('http');
 const https = require('https');
 const { URL } = require('url');
 
-// Pass-through from /reports/* on this backend to the dashboard's report-generation service.
-//
-// Why it exists: the dashboard is served from public/ on this backend's origin, and Helmet's
-// Content-Security-Policy (default-src 'self') only lets the page call its own origin. Rather
-// than loosening the CSP to allow a second origin, the backend forwards the two report routes.
-//
-// Deliberately narrow, so it cannot become a general-purpose proxy:
-//   - only POST, only /pdf and /csv (everything else is rejected here, never forwarded)
-//   - the request body is streamed straight through, never parsed (so it must be mounted
-//     BEFORE express.json(), whose 100kb limit would otherwise reject real report payloads)
-//   - a hard cap on body size, and a timeout on the upstream call
+// allowed report routes
 const ALLOWED_PATHS = new Set(['/pdf', '/csv']);
-const MAX_BODY_BYTES = 26 * 1024 * 1024; // slightly above the report service's own 25 MB limit
+const MAX_BODY_BYTES = 26 * 1024 * 1024;
 const FORWARDED_RESPONSE_HEADERS = ['content-type', 'content-disposition', 'content-length'];
 
 function createReportProxy(targetBase, { timeoutMs = 60000 } = {}) {
@@ -27,7 +17,7 @@ function createReportProxy(targetBase, { timeoutMs = 60000 } = {}) {
       res.set('Allow', 'POST');
       return res.status(405).json({ error: true, message: 'Method not allowed' });
     }
-    const path = req.path; // relative to the '/reports' mount point, e.g. '/pdf'
+    const path = req.path;
     if (!ALLOWED_PATHS.has(path)) {
       return res.status(404).json({ error: true, message: 'Not found' });
     }
@@ -69,7 +59,7 @@ function createReportProxy(targetBase, { timeoutMs = 60000 } = {}) {
         res.destroy();
       }
     });
-    // If the browser goes away mid-upload, stop the upstream request too.
+    // stop upstream on abort
     req.on('aborted', () => upstream.destroy());
 
     req.pipe(upstream);

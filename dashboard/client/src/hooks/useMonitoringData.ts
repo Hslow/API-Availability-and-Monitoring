@@ -1,34 +1,15 @@
-/**
- * "DataPoller" from the component diagram (Figure 4.4) - the ONLY place in the dashboard that
- * calls the backend.
- *
- * How it keeps the numbers right with the real backend:
- *  1. FIRST LOAD  : pages through /api/checks for the history window the UI needs (default 24 h).
- *  2. EVERY POLL  : refreshes /api/endpoints, then asks /api/checks only for rows newer than the
- *                   newest one already held (with a safety overlap; duplicates are discarded by
- *                   check id). So a poll transfers a handful of rows, not the whole history.
- *  3. WIDER WINDOW: if the user picks 7 d / 30 d, or a report reaches further back, only the
- *                   missing OLDER slice is fetched (ensureHistory).
- *  4. SAFETY CAP  : at most MAX_CHECKS rows are held. If a window would exceed it the newest rows
- *                   win, `truncated` becomes true and the UI says so - it never silently
- *                   pretends partial data is complete.
- *  5. FAILURES    : a failed poll keeps the last good data on screen and sets `error`/`isStale` (FR9, NFR3).
- *
- * Every network job runs through one queue, so polls, window changes and report requests can
- * never overlap or race each other.
- */
+// monitoring data hook
 import { useCallback, useEffect, useRef, useState } from "react";
 import { fetchEndpoints, loadChecksRange } from "../api/backend";
 import type { CheckResult, MonitoredEndpoint } from "../types";
 import { indexChecks, type ChecksByEndpoint } from "../utils/metrics";
 
 export const MAX_CHECKS = 100_000;
-const OVERLAP_MS = 120_000;           // re-ask for the last 2 minutes on every poll; duplicates are dropped
+const OVERLAP_MS = 120_000;
 const INCREMENTAL_MAX_ROWS = 20_000;
 
 export interface HistorySnapshot {
   byEndpoint: ChecksByEndpoint;
-  /** Earliest instant (epoch ms) for which ALL checks are held, or null before the first load. */
   coverageStartMs: number | null;
   truncated: boolean;
 }
@@ -37,12 +18,10 @@ export interface MonitoringState extends HistorySnapshot {
   endpoints: MonitoredEndpoint[];
   checkCount: number;
   lastUpdated: Date | null;     // time of last SUCCESSFUL poll
-  error: string | null;         // message from the most recent failed job
-  loading: boolean;             // true only until the first job finishes
-  isStale: boolean;             // we hold older data but the latest poll failed
-  /** Polls now; resolves once that poll has finished (failures are reported via `error`). */
+  error: string | null;
+  loading: boolean;
+  isStale: boolean;
   refresh: () => Promise<void>;
-  /** Makes sure checks back to `sinceMs` are loaded; resolves with the up-to-date snapshot. */
   ensureHistory: (sinceMs: number) => Promise<HistorySnapshot>;
 }
 
@@ -52,7 +31,7 @@ const messageOf = (e: unknown) => (e instanceof Error ? e.message : "Unknown err
 export function useMonitoringData(
   pollMs = 30_000,
   historyMs = 24 * 3_600_000,
-  maxChecks = MAX_CHECKS,        // overridable so the cap logic can be tested without 100,000 rows
+  maxChecks = MAX_CHECKS,
 ): MonitoringState {
   const [endpoints, setEndpoints] = useState<MonitoredEndpoint[]>([]);
   const [view, setView] = useState<HistorySnapshot & { checkCount: number }>({
@@ -86,7 +65,7 @@ export function useMonitoringData(
 
   const publish = () => setView({ ...snapshot(), checkCount: store.current.size });
 
-  /** Adds new rows; rebuilds the per-endpoint index only if something actually changed. */
+  // merge new checks
   const merge = (rows: CheckResult[]) => {
     let added = false;
     for (const r of rows) {
@@ -95,7 +74,7 @@ export function useMonitoringData(
       if (r.ts > newest.current) newest.current = r.ts;
       added = true;
     }
-    if (store.current.size > maxRef.current) {              // keep live data flowing: drop the OLDEST rows
+    if (store.current.size > maxRef.current) {
       const oldestFirst = [...store.current.values()].sort((a, b) => a.ts - b.ts || a.id - b.id);
       const drop = store.current.size - maxRef.current;
       for (let i = 0; i < drop; i++) store.current.delete(oldestFirst[i].id);
@@ -136,14 +115,13 @@ export function useMonitoringData(
       } else {
         const since = newest.current > 0 ? newest.current - OVERLAP_MS : coverage.current;
         await loadRange(since, undefined, INCREMENTAL_MAX_ROWS, signal);
-        // loadRange widens coverage to `since`, which is never older than what we already cover.
         publish();
       }
       setEndpoints(eps);
       setLastUpdated(new Date());
       setError(null);
     } catch (e) {
-      if (!isAbort(e)) setError(messageOf(e));         // NOTE: held data is deliberately NOT cleared
+      if (!isAbort(e)) setError(messageOf(e));
     } finally {
       setLoading(false);
     }
@@ -153,7 +131,7 @@ export function useMonitoringData(
     const ctl = new AbortController();
     controller.current = ctl;
     const tick = () => {
-      if (pollQueued.current) return;                  // at most one poll waiting at any time
+      if (pollQueued.current) return;
       pollQueued.current = true;
       void enqueue(async () => { pollQueued.current = false; await pollJob(ctl.signal); });
     };
@@ -162,7 +140,7 @@ export function useMonitoringData(
     return () => { ctl.abort(); clearInterval(timer); pollQueued.current = false; };
   }, [pollMs, enqueue]);
 
-  // The UI asked for a wider window (24h -> 7d -> 30d): fetch only the missing older slice.
+  // load older history
   useEffect(() => {
     wantedHistoryMs.current = historyMs;
     if (coverage.current === null) return;             // the first poll will load it

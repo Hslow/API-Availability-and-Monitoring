@@ -1,7 +1,6 @@
 const logger = require('../utils/logger');
 
-// NFR13: error responses must be clear and actionable. 4xx messages are shown to the
-// caller as-is; unexpected 5xx internals are logged but not leaked in the response body.
+// error handler
 module.exports = function errorHandler(err, req, res, next) { // eslint-disable-line no-unused-vars
   const status = err.status || 500;
   if (status >= 500) {

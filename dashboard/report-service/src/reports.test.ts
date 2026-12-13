@@ -26,7 +26,7 @@ describe("generators", () => {
     expect(lines[0]).toContain("Result");
     expect(lines[1]).toContain("Users API");
     expect(lines[2]).toContain("DOWN");
-    expect(lines[2]).toContain("5xx");           // the backend's failure class is carried into the export
+    expect(lines[2]).toContain("5xx");
   });
   it("PDF is a real PDF document (FR7)", async () => {
     const pdf = await buildPdf(payload);

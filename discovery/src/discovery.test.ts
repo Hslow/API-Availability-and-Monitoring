@@ -27,7 +27,7 @@ describe("identifyService", () => {
     const s = await listenHttp((_q, res) => { res.writeHead(200, { "Content-Type": "text/html" }); res.end(html); }); cleanup.push(s);
     const info = await identify(s.port);
     expect(info!.kind).toBe("web");
-    expect(paths(info)).toEqual(["/"]);            // without the baseline check this would list ~14 paths
+    expect(paths(info)).toEqual(["/"]);
   });
 
   it("a SPA that ALSO serves a real JSON /api/health: keeps only that one", async () => {

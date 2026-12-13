@@ -11,7 +11,7 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const monitor = new Monitor(cfg, cfg.port);
 const app = createApp(monitor, { port: cfg.port, clientDir: path.resolve(here, "../../client/dist") });
 
-// 127.0.0.1 only: this page lists what runs on your computer, so it must not be reachable from the network.
+// start server
 const server = app.listen(cfg.port, "127.0.0.1", () => {
   console.log(`Local API Monitor  ->  http://localhost:${cfg.port}`);
   console.log(`Looking at ${cfg.scanPorts.length} local ports every ${cfg.intervalMs / 1000}s (loopback only). Ctrl+C to stop.`);

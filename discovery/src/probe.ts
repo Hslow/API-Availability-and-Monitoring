@@ -1,4 +1,4 @@
-/** One read-only HTTP GET against a loopback address. Never sends credentials or a body. */
+// HTTP probe
 import http from "node:http";
 import { performance } from "node:perf_hooks";
 import type { LoopbackHost } from "./config.js";
@@ -8,11 +8,11 @@ export type ProbeFailure = "refused" | "timeout" | "reset" | "not-http" | "error
 export interface ProbeResult {
   responded: boolean;            // a valid HTTP response arrived
   statusCode: number | null;
-  ms: number;                    // time until the response headers arrived
+  ms: number;
   failure?: ProbeFailure;
   contentType?: string;
   server?: string;
-  body?: string;                 // first ~2 KB, only when readBody was requested
+  body?: string;
 }
 
 export interface ProbeOptions {
@@ -25,7 +25,7 @@ export interface ProbeOptions {
 
 const BODY_LIMIT = 2048;
 
-/** A response may carry a header twice (Node then gives an array) or an absurdly long one; it is shown on screen. */
+// header text
 const headerText = (v: string | string[] | undefined): string | undefined => {
   const first = Array.isArray(v) ? v[0] : v;
   return first === undefined ? undefined : first.slice(0, 100);
@@ -53,7 +53,7 @@ export function httpProbe(opts: ProbeOptions): Promise<ProbeResult> {
           responded: true, statusCode: res.statusCode ?? null, ms,
           contentType: headerText(res.headers["content-type"]), server: headerText(res.headers.server),
         };
-        res.on("error", () => { /* ignore errors after we have what we need */ });
+        res.on("error", () => { });
         if (!opts.readBody) { done(base); res.destroy(); return; }
         const chunks: Buffer[] = [];
         let size = 0;
@@ -68,7 +68,7 @@ export function httpProbe(opts: ProbeOptions): Promise<ProbeResult> {
       },
     );
 
-    // One overall deadline, so a server that trickles bytes forever cannot hang a cycle.
+    // request deadline
     const deadline = setTimeout(() => {
       done({ responded: false, statusCode: null, failure: "timeout" });
       req.destroy();

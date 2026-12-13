@@ -1,9 +1,4 @@
-/**
- * FR6 + FR7 + FR8: the user narrows the scope (endpoints, dates, metrics), then generates a
- * PDF or CSV. The data comes from the dashboard's own state and is sent to the report-service.
- * If the chosen dates reach further back than what is loaded, the DataPoller first fetches the
- * missing older slice from the backend - the report-service itself never calls the backend.
- */
+// report builder
 import { useState } from "react";
 import { downloadReport } from "../api/reports";
 import type { HistorySnapshot } from "../hooks/useMonitoringData";
@@ -18,7 +13,7 @@ interface Props {
   ensureHistory: (sinceMs: number) => Promise<HistorySnapshot>;
 }
 
-const ymd = (d: Date) => {                       // the user's LOCAL calendar day, not UTC
+const ymd = (d: Date) => {
   const p = (n: number) => String(n).padStart(2, "0");
   return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
 };
@@ -43,12 +38,12 @@ export function ReportBuilder({ endpoints, thresholds, ensureHistory }: Props) {
   const canGenerate = ids.length > 0 && metrics.length > 0 && !dateError && busy === null;
 
   async function generate(format: "pdf" | "csv") {
-    const selected = endpoints.filter(e => ids.includes(e.id));      // ignore endpoints deleted since ticking
+    const selected = endpoints.filter(e => ids.includes(e.id));
     const scope: ReportScope = { endpointIds: selected.map(e => e.id), from, to, metrics };
     setBusy(format); setMessage(null);
     try {
       const { fromMs } = scopeBounds(scope);
-      const snap = await ensureHistory(fromMs);                      // loads older history only if needed
+      const snap = await ensureHistory(fromMs);
       const scoped = filterByScope(snap.byEndpoint, scope);
       if (scoped.length === 0) {
         setMessage({ ok: false, text: "No check data exists for that selection. Widen the date range or pick other endpoints." });

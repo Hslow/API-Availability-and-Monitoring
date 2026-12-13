@@ -1,10 +1,4 @@
-// Debugging/logic-flaw pass finding: scheduler.js had no dedicated unit tests at all before
-// this file - every existing test that touches it (tests/integration/endpoints.test.js)
-// mocks it out completely. That's exactly how the rescheduleEndpoint bug below went
-// undetected through two prior "full" review passes: nothing ever actually drove the
-// module's own timing logic. These tests isolate scheduler.js from its real dependencies
-// (healthCheck.service, alerting.service, endpoint.service, node-cron) so its per-endpoint
-// due-time bookkeeping can be exercised directly and deterministically.
+// scheduler tests
 jest.mock('../../src/modules/healthcheck/healthCheck.service', () => ({
   executeHealthCheck: jest.fn().mockResolvedValue(null),
 }));
@@ -28,8 +22,7 @@ describe('scheduler', () => {
   });
 
   afterEach(() => {
-    // Module-level Maps in scheduler.js persist across tests in this file (same pattern as
-    // executionLock.test.js) - clean up every id any test in this file might have touched.
+    // reset scheduler
     [1, 2, 3, 4, 5].forEach((id) => scheduler.unscheduleEndpoint(id));
     jest.useRealTimers();
   });
@@ -56,20 +49,12 @@ describe('scheduler', () => {
   });
 
   test('regression: rescheduleEndpoint applies a shortened interval immediately instead of waiting out the old one', async () => {
-    // Previously, rescheduleEndpoint only set the endpoint's next-due time if it had none
-    // yet ("if (!nextRunAt.has(...))"). Since PUT /api/endpoints/:id always calls this on
-    // an endpoint that's already enabled - and therefore already scheduled - that check
-    // was always false in practice, so an interval change silently never took effect until
-    // whatever was already due under the OLD interval fired once.
     scheduler.scheduleEndpoint({ endpoint_id: 2, enabled: true, check_interval: 300 });
 
-    // Simulate PUT /api/endpoints/2 shortening the interval to 30s, exactly what
-    // endpoint.controller.js's update() does by calling rescheduleEndpoint with the
-    // freshly updated row.
+    // shorten interval
     scheduler.rescheduleEndpoint({ endpoint_id: 2, enabled: true, check_interval: 30 });
 
-    // Only 30s pass. Under the stale 300s schedule this would never fire; with the fix,
-    // the new 30s interval is what actually governs the next run.
+    // advance 30s
     jest.setSystemTime(Date.now() + 30_000);
     await scheduler._tick();
     expect(executeHealthCheck).toHaveBeenCalledTimes(1);
@@ -109,8 +94,7 @@ describe('scheduler', () => {
     await scheduler.initializeScheduler();
     expect(alertingService.rebuildStateFromOpenAlerts).toHaveBeenCalledWith([5]);
 
-    // Confirms rebuild happened before scheduling took effect, not just that it was called
-    // at some point - the endpoint should be live in the scheduler immediately after.
+    // advance 60s
     jest.setSystemTime(Date.now() + 60_000);
     await scheduler._tick();
     expect(executeHealthCheck).toHaveBeenCalledWith(expect.objectContaining({ endpoint_id: 5 }));

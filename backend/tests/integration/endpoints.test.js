@@ -1,5 +1,5 @@
 jest.mock('../../src/config/db', () => ({ execute: jest.fn() }));
-// Recipient checks do real DNS lookups - covered in alertEmail.test.js / googleMailbox.test.js.
+// mock mailbox check
 jest.mock('../../src/modules/alerting/googleMailbox', () => ({
   ...jest.requireActual('../../src/modules/alerting/googleMailbox'),
   checkGoogleMailbox: jest.fn().mockResolvedValue({ google: true, provider: 'gmail' }),
@@ -11,8 +11,7 @@ jest.mock('../../src/modules/healthcheck/scheduler', () => ({
   unscheduleEndpoint: jest.fn(),
   initializeScheduler: jest.fn().mockResolvedValue(undefined),
 }));
-// SSRF checks do real DNS lookups - mocked here so integration tests stay fast and
-// deterministic; the check itself is covered by tests/unit/ssrfGuard.test.js.
+// mock SSRF guard
 jest.mock('../../src/modules/healthcheck/ssrfGuard', () => ({
   assertSafeTarget: jest.fn().mockResolvedValue(undefined),
   SsrfValidationError: class SsrfValidationError extends Error {},
@@ -42,8 +41,8 @@ describe('POST /api/endpoints', () => {
 
   test('registers a valid endpoint (FR1)', async () => {
     db.execute
-      .mockResolvedValueOnce([[{ count: 0 }]]) // countEndpoints -> under MAX_ENDPOINTS
-      .mockResolvedValueOnce([[]]) // urlExists check -> no existing match
+      .mockResolvedValueOnce([[{ count: 0 }]])
+      .mockResolvedValueOnce([[]])
       .mockResolvedValueOnce([{ insertId: 1 }]) // INSERT
       .mockResolvedValueOnce([[
         {
@@ -85,15 +84,11 @@ describe('POST /api/endpoints', () => {
     expect(res.status).toBe(409);
   });
 
-  // Third pass (FR/NFR compliance) finding: two near-simultaneous registrations for the
-  // same URL can both pass the urlExists() pre-check (mocked here as "no match" for both)
-  // and race into the INSERT. Verified live against real MySQL that the loser gets mysql2's
-  // `{ code: 'ER_DUP_ENTRY' }`; this confirms the controller now maps that specific error to
-  // the same clean 409 instead of letting it fall through to errorHandler's generic 500.
+  // duplicate URL race
   test('a database-level duplicate-key error on insert (registration race) still returns 409, not 500', async () => {
     db.execute
       .mockResolvedValueOnce([[{ count: 0 }]]) // countEndpoints
-      .mockResolvedValueOnce([[]]); // urlExists -> no match (the race window)
+      .mockResolvedValueOnce([[]]);
     db.execute.mockImplementationOnce(() => {
       const err = new Error("Duplicate entry 'https://api.example.com' for key 'endpoints.idx_endpoints_url'");
       err.code = 'ER_DUP_ENTRY';
@@ -112,8 +107,7 @@ describe('POST /api/endpoints', () => {
     expect(res.body.error).toBe(true);
   });
 
-  // NFR14 (Configuration Simplicity): "must require only essential parameters: URL, HTTP
-  // method, and check interval" - alert_email must not be required.
+  // optional alert email
   test('NFR14: registers successfully with no alert_email at all', async () => {
     db.execute
       .mockResolvedValueOnce([[{ count: 0 }]])
@@ -195,11 +189,10 @@ describe('GET /api/checks', () => {
 
   test('returns data isolation - no write verbs are exposed on /api/checks', async () => {
     const post = await request(app).post('/api/checks').send({});
-    expect(post.status).toBe(404); // no POST route registered at all (FR19)
+    expect(post.status).toBe(404);
   });
 
-  // Second security/bug pass finding: a repeated query param (?endpoint_id=1&endpoint_id=2)
-  // used to reach the database as an array and throw a raw SQL syntax error (500).
+  // repeated query params
   test('rejects a repeated (array-valued) endpoint_id query param with 400, not 500', async () => {
     const res = await request(app).get('/api/checks?endpoint_id=1&endpoint_id=2');
     expect(res.status).toBe(400);
@@ -216,8 +209,7 @@ describe('GET /api/checks', () => {
     expect(res.status).toBe(400);
   });
 
-  // Third pass (FR/NFR compliance) finding: the checks table is documented to grow to
-  // ~10.5M rows/year, but there was previously no way to page past the first 5000 rows.
+  // pagination
   test('accepts an offset param and passes it through to the query (pagination)', async () => {
     db.execute.mockResolvedValueOnce([[]]);
     const res = await request(app).get('/api/checks').query({ offset: 100 });
@@ -239,10 +231,7 @@ describe('GET /api/alerts', () => {
     expect(res.body.error).toBe(true);
   });
 
-  // Third pass (FR/NFR compliance) finding: Query 4.6.7.4 in the thesis's own database
-  // design section treats "filter alerts by resolved status" as an expected access pattern
-  // (idx_alerts_resolved exists specifically for it), but there was no way to do that filter
-  // through the REST API at all.
+  // resolved filter
   test('filters by resolved status', async () => {
     db.execute.mockResolvedValueOnce([[]]);
     const res = await request(app).get('/api/alerts').query({ resolved: 'false' });

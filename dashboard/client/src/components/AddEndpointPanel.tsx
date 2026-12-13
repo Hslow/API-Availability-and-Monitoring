@@ -1,7 +1,4 @@
-/**
- * "Add endpoint": either fill in the form for one endpoint, or import a list from a
- * .csv / .txt file (checked and corrected in ImportEndpointsDialog before anything is added).
- */
+// add endpoint panel
 import { useId, useRef, useState } from "react";
 import type { EndpointInput } from "../api/endpoints";
 import { MAX_IMPORT_BYTES, kindFromFile, type ImportKind } from "../utils/endpointImport";
@@ -13,7 +10,6 @@ interface Props {
   onSubmit: (input: EndpointInput) => Promise<void>;
   onCancel?: () => void;
   existingUrls: string[];
-  /** Called once the import window closes, if anything was added. */
   onImported: (added: number) => Promise<void> | void;
   autoFocus?: boolean;
 }
@@ -41,8 +37,7 @@ export function AddEndpointPanel({ submitLabel, onSubmit, onCancel, existingUrls
   const [file, setFile] = useState<{ name: string; kind: ImportKind; text: string } | null>(null);
   const [fileError, setFileError] = useState<string | null>(null);
   const input = useRef<HTMLInputElement>(null);
-  // Endpoints added while the import window is open. The board is only refreshed once it
-  // closes, so a refresh can't unmount the window while refused records are still being fixed.
+  // imported count
   const added = useRef(0);
 
   function closeImport() {
@@ -62,7 +57,7 @@ export function AddEndpointPanel({ submitLabel, onSubmit, onCancel, existingUrls
     } catch {
       setFileError("Couldn't read that file. Save it as plain text (.csv or .txt) and try again.");
     } finally {
-      if (input.current) input.current.value = "";             // choosing the same file again re-opens it
+      if (input.current) input.current.value = "";
     }
   }
 

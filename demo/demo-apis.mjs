@@ -1,15 +1,4 @@
-// Starts some pretend local APIs so you can watch Local API Monitor find and track them.
-// Everything listens on 127.0.0.1 only. Stop with Ctrl+C.
-//
-//   3101  healthy-api   JSON API: /health, /api/status          -> UP
-//   3102  slow-api      /health takes 1.5 s                      -> SLOW
-//   3103  login-api     every path needs a login (HTTP 401)      -> UP ("needs a login")
-//   3104  failing-api   /health always answers HTTP 500          -> ERROR
-//   3105  website       single-page site (answers 200 to every path) -> web, no fake endpoints
-//   3106  flaky-api     works, then CRASHES, then comes back, in a loop -> UP / DOWN / UP
-//   3107  not-http      a raw TCP service (not HTTP)             -> ignored
-//
-// FLAKY_UP_SECONDS / FLAKY_DOWN_SECONDS change how long the flaky API stays up / down (default 75 / 45).
+// demo APIs
 import http from "node:http";
 import net from "node:net";
 

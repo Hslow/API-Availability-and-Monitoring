@@ -30,9 +30,7 @@ describe('isBlockedIp', () => {
 
 describe('isBlockedIp - bypass regressions found in the second security pass', () => {
   test('bracketed IPv6 loopback is blocked (previously bypassed the guard entirely)', () => {
-    // net.isIP/isIPv6 don't recognise the bracketed form URL.hostname returns for a
-    // literal IPv6 host - assertSafeTarget strips brackets before calling isBlockedIp,
-    // so this tests the bare (already-stripped) form, matching that contract.
+    // IPv6 addresses
     expect(isBlockedIp('::1')).toBe(true);
     expect(isBlockedIp('fc00::1')).toBe(true);
     expect(isBlockedIp('fe80::1')).toBe(true);

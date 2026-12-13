@@ -1,6 +1,4 @@
-# Only the database, for day-to-day development: run `npm run db:up`, then `npm run dev`
-# (backend/.env must say DB_HOST=127.0.0.1). Published on this computer only (127.0.0.1),
-# never on the network.
+# local database
 services:
   mysql:
     image: mysql:8.0

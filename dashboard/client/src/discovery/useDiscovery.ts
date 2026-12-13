@@ -4,7 +4,6 @@ import { nextPollDelay } from "./pollDelay";
 import type { StatusView } from "./types";
 
 export interface DiscoveryState {
-  /** "unknown" until the first answer; "off" = backend has no DISCOVERY_URL, so hide the tab. */
   availability: "unknown" | "on" | "off";
   status: StatusView | null;
   receivedAt: number;

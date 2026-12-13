@@ -1,4 +1,4 @@
-/** POST /reports/pdf and POST /reports/csv. Never calls the backend: it only formats what it is given. */
+// report routes
 import { Router } from "express";
 import { buildCsv } from "../generators/csv.js";
 import { buildPdf } from "../generators/pdf.js";

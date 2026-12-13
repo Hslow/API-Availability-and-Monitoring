@@ -1,28 +1,16 @@
-/**
- * Talks to the backend REST API (FR1) and converts its rows into the dashboard model.
- *
- * Real backend contract (Fong Jia Le's engine):
- *   GET /api/endpoints  -> every endpoint joined with its latest check
- *   GET /api/checks     -> history, NEWEST FIRST. Filters: start_date, end_date, endpoint_id.
- *                          Paging: limit (default 500, max 5000), offset.
- *   Errors              -> { error: true, message: "..." } with a 4xx/5xx status
- *
- * Because /api/checks returns only the newest 500 rows unless told otherwise, this file
- * pages through the requested date range instead of taking the default - otherwise 7-day
- * and 30-day uptime would silently be calculated from a fraction of the data.
- */
+// backend API
 import type { CheckResult, Classification, LatestCheck, MonitoredEndpoint } from "../types";
 import { DEFAULT_ALERT_THRESHOLD } from "./endpoints";
 
-/* ---------------------------------------------------------------- raw API row shapes */
+// API row types
 export interface ApiEndpointRow {
   endpoint_id: number;
   url: string;
   http_method: string;
   check_interval: number;
-  enabled: number | boolean;          // MySQL BOOLEAN arrives as 0/1 from the list endpoint
-  alert_email?: string | null;        // optional so older backends without the column still parse
-  alert_threshold?: number;           // consecutive failures before an alert (backend default 3)
+  enabled: number | boolean;
+  alert_email?: string | null;
+  alert_threshold?: number;
   status_code: number | null;
   response_time: number | null;
   classification: Classification | null;
@@ -60,9 +48,9 @@ export function isApiCheckRow(v: unknown): v is ApiCheckRow {
     typeof v.classification === "string" && CLASSIFICATIONS.includes(v.classification);
 }
 
-/* ------------------------------------------------------------------------- mapping */
+// row mapping
 
-/** Backend has no name column, so show "host/path" (e.g. jsonplaceholder.typicode.com/posts/1). */
+// display name
 export function deriveName(url: string): string {
   try {
     const u = new URL(url);
@@ -85,10 +73,9 @@ function mapLatest(row: ApiEndpointRow): LatestCheck | null {
   };
 }
 
-/** Rows -> endpoints. De-duplicates by id and makes display names unique. */
+// map endpoints
 export function mapEndpoints(rows: ApiEndpointRow[]): MonitoredEndpoint[] {
-  // The backend's "latest check" join can return an endpoint twice if two of its checks share
-  // the same one-second timestamp. Keep the first row per endpoint so cards never duplicate.
+  // remove duplicates
   const seen = new Set<number>();
   const unique = rows.filter(r => (seen.has(r.endpoint_id) ? false : (seen.add(r.endpoint_id), true)));
 
@@ -100,7 +87,7 @@ export function mapEndpoints(rows: ApiEndpointRow[]): MonitoredEndpoint[] {
     let name = baseNames[i];
     if ((counts.get(name) ?? 0) > 1) {
       let search = "";
-      try { search = new URL(r.url).search; } catch { /* keep empty */ }
+      try { search = new URL(r.url).search; } catch { /* ignore */ }
       name = search ? `${name}${search}` : `${name} (#${r.endpoint_id})`;
     }
     return {
@@ -131,7 +118,7 @@ export function mapCheck(row: ApiCheckRow): CheckResult {
   };
 }
 
-/* --------------------------------------------------------------------- HTTP access */
+// HTTP requests
 
 export class BackendError extends Error {
   constructor(public readonly status: number, message: string) { super(message); }
@@ -141,7 +128,7 @@ async function getJson(path: string, signal?: AbortSignal): Promise<unknown> {
   const res = await fetch(path, { signal });
   if (!res.ok) {
     let detail = "";
-    try { detail = ((await res.json()) as { message?: string }).message ?? ""; } catch { /* body wasn't JSON */ }
+    try { detail = ((await res.json()) as { message?: string }).message ?? ""; } catch { /* ignore */ }
     throw new BackendError(res.status, `Backend returned HTTP ${res.status} for ${path.split("?")[0]}${detail ? `: ${detail}` : ""}`);
   }
   return res.json();
@@ -159,7 +146,7 @@ export async function fetchEndpoints(signal?: AbortSignal): Promise<MonitoredEnd
   return mapEndpoints(rows);
 }
 
-/** MySQL DATETIME text in UTC - the only format the backend's start_date/end_date handle exactly. */
+// UTC date format
 export function toApiDate(ms: number): string {
   return new Date(ms).toISOString().slice(0, 19).replace("T", " ");
 }
@@ -181,11 +168,7 @@ export async function fetchChecksPage(req: PageRequest): Promise<CheckResult[]> 
 
 export interface RangeResult { rows: CheckResult[]; truncated: boolean }
 
-/**
- * Loads every check in [sinceMs, untilMs] by paging newest-first, stopping early once
- * `maxRows` is reached (then `truncated` is true and the OLDEST rows are the ones missing).
- * `fetchPage` is injectable so the paging logic can be tested without a network.
- */
+// load checks by range
 export async function loadChecksRange(opts: {
   sinceMs: number;
   untilMs?: number;

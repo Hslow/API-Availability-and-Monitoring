@@ -1,22 +1,14 @@
-/**
- * Endpoint management calls: add, edit, pause/resume, delete, and "Test now".
- * (Reads stay in backend.ts / useMonitoringData.ts.)
- *
- * Every failure is turned into an ApiError whose message is written for a person, not a
- * developer: the backend's validation details are kept, but HTTP codes and jargon are
- * translated into what actually went wrong and what to do about it.
- */
+// endpoint API
 import type { Classification } from "../types";
 
 export const METHODS = ["GET", "POST", "PUT", "PATCH", "DELETE"] as const;
 export type HttpMethod = (typeof METHODS)[number];
 
-/** Backend rule (endpoint.validation.js): 30 s .. 24 h. */
+// interval limits
 export const MIN_INTERVAL_S = 30;
 export const MAX_INTERVAL_S = 86_400;
 
-/** Backend rule (endpoint.validation.js): alert after 1..100 consecutive failed checks, default 3
- *  (report Section 1.5.3 / 4.7.4.4). */
+// alert threshold limits
 export const DEFAULT_ALERT_THRESHOLD = 3;
 export const MAX_ALERT_THRESHOLD = 100;
 
@@ -24,9 +16,7 @@ export interface EndpointInput {
   url: string;
   method: HttpMethod;
   intervalSeconds: number;
-  /** Where failure alerts are emailed. Empty = no address of its own. */
   alertEmail: string;
-  /** How many failed checks in a row raise an alert. */
   alertThreshold: number;
 }
 
@@ -35,7 +25,6 @@ export interface TestResult {
   responseTimeMs: number;
   payloadBytes: number;
   classification: Classification;
-  /** Why no HTTP response came back (refused, DNS, timeout...), or null. */
   error: string | null;
 }
 
@@ -43,9 +32,9 @@ export class ApiError extends Error {
   constructor(message: string, public readonly status: number | null = null, public readonly code: string | null = null) { super(message); }
 }
 
-/* ------------------------------------------------------------ error translation */
+// error messages
 
-/** Rewrites the backend's field-level validation messages into plain language. */
+// friendly validation messages
 function friendlyDetail(d: string): string {
   if (/^url must be/i.test(d)) return "Enter a full web address starting with http:// or https://";
   if (/^http_method must be/i.test(d)) return `Choose one of the methods ${METHODS.join(", ")}`;
@@ -56,18 +45,17 @@ function friendlyDetail(d: string): string {
 }
 
 const USER_FACING_CODES = new Set([
-  "SMTP_NOT_CONFIGURED", "SMTP_FAILED",                       // sending account (SMTP in backend/.env)
-  "ALERT_EMAIL_NOT_GOOGLE", "ALERT_EMAIL_CHECK_UNAVAILABLE",  // recipient must be Gmail / Google Workspace
-  // Email settings (the Gmail account that sends alerts)
+  "SMTP_NOT_CONFIGURED", "SMTP_FAILED",
+  "ALERT_EMAIL_NOT_GOOGLE", "ALERT_EMAIL_CHECK_UNAVAILABLE",
+  // email settings errors
   "INVALID_SENDER", "INVALID_APP_PASSWORD", "SENDER_NOT_GOOGLE", "GMAIL_SIGN_IN_REJECTED",
   "GMAIL_UNREACHABLE", "SERVER_NOT_GMAIL", "CHECK_UNAVAILABLE",
 ]);
 
-/** Builds the message a person sees for a failed request. Exported for tests. */
+// request failure message
 export function describeFailure(status: number, body: Record<string, unknown>, action: string): string {
   const msg = typeof body.message === "string" ? body.message : "";
   const details = Array.isArray(body.details) ? body.details.filter((d): d is string => typeof d === "string") : [];
-  // These backend messages are already written for a person - show them as they are.
   if (msg && typeof body.code === "string" && USER_FACING_CODES.has(body.code)) return msg;
   if (status === 400 && details.length) return details.map(friendlyDetail).join(". ") + ".";
   if (status === 400 && /private|reserved|internal|loopback/i.test(msg)) {
@@ -76,9 +64,6 @@ export function describeFailure(status: number, body: Record<string, unknown>, a
   }
   if (status === 409) return "This URL is already being monitored. Edit the existing card instead.";
   if (status === 404) {
-    // The backend's own "no such endpoint" answer is JSON ({ error: true, message: "Endpoint not found" }).
-    // A bare 404 with no JSON body means the ROUTE doesn't exist: the running backend is older
-    // than this dashboard (e.g. started before an update and never restarted).
     if (body.error === true && /not found/i.test(msg)) {
       return "This endpoint no longer exists. It may have been deleted elsewhere. The list will refresh.";
     }
@@ -103,7 +88,7 @@ export async function send(path: string, method: string, action: string, body?: 
   }
   let json: Record<string, unknown> = {};
   if (res.status !== 204) {
-    try { json = (await res.json()) as Record<string, unknown>; } catch { /* not JSON */ }
+    try { json = (await res.json()) as Record<string, unknown>; } catch { /* ignore */ }
   }
   if (!res.ok) throw new ApiError(describeFailure(res.status, json, action), res.status, typeof json.code === "string" ? json.code : null);
   return json;
@@ -111,11 +96,11 @@ export async function send(path: string, method: string, action: string, body?: 
 
 const toBody = (i: EndpointInput) => ({
   url: i.url.trim(), http_method: i.method, check_interval: i.intervalSeconds,
-  alert_email: i.alertEmail.trim() || null,     // null clears a previously saved address
+  alert_email: i.alertEmail.trim() || null,
   alert_threshold: i.alertThreshold,
 });
 
-/* ------------------------------------------------------------------ operations */
+// endpoint operations
 
 export async function createEndpoint(input: EndpointInput): Promise<void> {
   await send("/api/endpoints", "POST", "add the endpoint", toBody(input));
@@ -149,23 +134,17 @@ export async function testEndpoint(url: string, method: HttpMethod): Promise<Tes
   };
 }
 
-/** Sends one real email to exactly `email`, to confirm alerts will arrive there. */
+// send test email
 export async function sendTestEmail(email: string, url?: string): Promise<{ to: string }> {
   const b = await send("/api/endpoints/test-email", "POST", "send the test email", { alert_email: email.trim(), url: url?.trim() || undefined });
   return { to: typeof b.to === "string" ? b.to : email.trim() };
 }
 
-/* ----------------------------------------------------------- client-side checks */
+// form validation
 
 export interface FieldErrors { url?: string; interval?: string; email?: string; threshold?: string }
 
-/**
- * Standard email address format - the same rules the backend applies (endpoint.validation.js):
- * WHATWG HTML e-mail syntax, RFC 5321 lengths (local <= 64, total <= 254), no leading/trailing/
- * double dots, a dotted domain with an alphabetic top-level domain. Any domain works
- * (gmail.com, student.uni.edu.my ...). Whether the mailbox is GOOGLE-hosted can only be
- * checked by the backend (it needs a DNS lookup), so that happens on Save / Send test email.
- */
+// email format
 const EMAIL_LOCAL = /^[A-Za-z0-9!#$%&'*+/=?^_`{|}~-]+(\.[A-Za-z0-9!#$%&'*+/=?^_`{|}~-]+)*$/;
 const DNS_LABEL = /^[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?$/;
 
@@ -181,14 +160,14 @@ export function isEmail(value: string): boolean {
   return /^[A-Za-z]{2,63}$/.test(labels[labels.length - 1]);
 }
 
-/** Same rules as the backend, checked before sending so mistakes show up next to the field. */
+// validate input
 export function validateInput(url: string, intervalSeconds: number, alertEmail = "", alertThreshold = DEFAULT_ALERT_THRESHOLD): FieldErrors {
   const errors: FieldErrors = {};
   const u = url.trim();
   if (!u) errors.url = "Enter the URL to monitor.";
   else {
     let parsed: URL | null = null;
-    try { parsed = new URL(u); } catch { /* invalid */ }
+    try { parsed = new URL(u); } catch { /* ignore */ }
     if (!parsed) errors.url = /^[a-z][a-z0-9+.-]*:\/\//i.test(u) ? "That doesn't look like a valid URL." : "Include the scheme, e.g. https://api.example.com/health";
     else if (parsed.protocol !== "http:" && parsed.protocol !== "https:") errors.url = "Only http:// and https:// URLs can be monitored.";
   }

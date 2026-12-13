@@ -1,21 +1,4 @@
-/**
- * Bulk import: turns the text of a .csv or .txt file into endpoint records that can be checked,
- * corrected in place, and then added one by one.
- *
- * CSV: one endpoint per row. Columns are url, alert email, then any of method / check interval /
- *   alert after. A header row (e.g. "url,alert email,method,interval,alert after") is optional;
- *   with one, columns may be in any order. An empty cell means "use the default".
- *
- * TXT: each endpoint sits between "[" and "]", one detail per line, any order, e.g.
- *     [
- *     https://api.example.com/health
- *     30 seconds
- *     ]
- *   A line can also be written as "key: value" (url, email, method, interval, alert after).
- *
- * Anything left out gets the default: GET, every 60 seconds, the default alert email, alert
- * after 3 failed checks. The only thing every record must have is its URL.
- */
+// endpoint import
 import {
   DEFAULT_ALERT_THRESHOLD, MAX_ALERT_THRESHOLD, METHODS, validateInput,
   type EndpointInput, type HttpMethod,
@@ -27,16 +10,11 @@ export const MAX_IMPORT_BYTES = 1024 * 1024;
 export type ImportKind = "csv" | "txt";
 
 export interface ImportRecord {
-  /** 0-based position in the file. */
   index: number;
-  /** Offsets of the whole record in the text (CSV: the row; TXT: "[" .. "]"). */
   start: number;
   end: number;
-  /** Where the cursor goes to fix this record (its first problem, or its start). */
   focus: number;
-  /** 1-based line of `focus`. */
   line: number;
-  /** The record's own text, exactly as it is in the file. */
   raw: string;
   input: EndpointInput;
   errors: string[];
@@ -45,7 +23,6 @@ export interface ImportRecord {
 export interface ParseResult {
   kind: ImportKind;
   records: ImportRecord[];
-  /** CSV header row text, kept so failed rows can be written back under it. */
   header: string | null;
 }
 
@@ -56,7 +33,7 @@ interface Draft {
   problems: { msg: string; at: number }[];
 }
 
-/* ------------------------------------------------------------------ value parsing */
+// value parsing
 
 const UNIT_SECONDS: Record<string, number> = {
   s: 1, sec: 1, secs: 1, second: 1, seconds: 1,
@@ -71,7 +48,7 @@ function isMethod(v: string): boolean {
   return (METHODS as readonly string[]).includes(v.trim().toUpperCase());
 }
 
-/** "30 seconds", "30s", "5min", "every 2 hours", "45" (seconds) -> seconds, or NaN. */
+// parse interval
 export function parseInterval(v: string): number {
   const t = v.trim();
   if (/^\d+(\.\d+)?$/.test(t)) return Number(t);
@@ -82,14 +59,14 @@ export function parseInterval(v: string): number {
 function looksLikeInterval(v: string): boolean { return INTERVAL_RE.test(v.trim()); }
 function looksLikeThreshold(v: string): boolean {
   const t = v.trim();
-  return THRESHOLD_RE.test(t) && !/^\d+$/.test(t);   // a bare number alone is read as an interval
+  return THRESHOLD_RE.test(t) && !/^\d+$/.test(t);
 }
 function parseThreshold(v: string): number {
   const m = THRESHOLD_RE.exec(v.trim());
   return m ? Number(m[1]) : NaN;
 }
 
-/** Adds a scheme to "api.example.com/health" so a bare host still works. */
+// normalize URL
 export function normalizeUrl(v: string): string {
   const t = v.trim();
   if (!t || /^[a-z][a-z0-9+.-]*:\/\//i.test(t)) return t;
@@ -116,7 +93,7 @@ function setField(d: Draft, f: Field, value: string, at: number) {
   else d[f] = value;
 }
 
-/** Works out what a free-standing value is (TXT lines, and CSV cells after the first). */
+// guess field type
 function guessField(v: string): Field | null {
   const t = v.trim();
   if (t.includes("@") && !t.includes("://")) return "email";
@@ -126,7 +103,7 @@ function guessField(v: string): Field | null {
   return null;
 }
 
-/** Turns a draft into the final record, checking it with the same rules as the Add form. */
+// build record
 function finish(d: Draft, base: Omit<ImportRecord, "input" | "errors" | "focus" | "line">, text: string, contentStart: number): ImportRecord {
   const problems = [...d.problems];
   const url = normalizeUrl(d.url ?? "");
@@ -157,7 +134,7 @@ export function lineOf(text: string, pos: number): number {
   return n;
 }
 
-/* ------------------------------------------------------------------------- CSV */
+// CSV
 
 interface CsvRow { cells: { value: string; at: number }[]; start: number; end: number }
 
@@ -239,7 +216,7 @@ function parseCsv(text: string): ParseResult {
       }
       if (col === 0) { setField(d, "url", v, cell.at); return; }
       let f = guessField(v);
-      if (f === "interval" && /^\d+(\.\d+)?$/.test(v) && d.interval !== undefined) f = "threshold";   // number after the interval = alert after
+      if (f === "interval" && /^\d+(\.\d+)?$/.test(v) && d.interval !== undefined) f = "threshold";
       if (!f && col === 1) f = "email";                // column 2 is the alert email
       if (f) setField(d, f, v, cell.at);
       else d.problems.push({ msg: `"${v}" in column ${col + 1} isn't a method, interval or alert-after value.`, at: cell.at });
@@ -251,7 +228,7 @@ function parseCsv(text: string): ParseResult {
   return { kind: "csv", records, header };
 }
 
-/* ------------------------------------------------------------------------- TXT */
+// TXT
 
 function parseTxt(text: string): ParseResult {
   const records: ImportRecord[] = [];
@@ -266,7 +243,7 @@ function parseTxt(text: string): ParseResult {
   };
 
   const takeValue = (value: string, at: number) => {
-    if (!open) return;                                   // text outside [ ] is ignored (notes, titles)
+    if (!open) return;
     const v = value.trim();
     if (!v) return;
     const lead = value.length - value.trimStart().length;
@@ -291,7 +268,6 @@ function parseTxt(text: string): ParseResult {
       if (c === "[") {
         takeValue(line.slice(segStart, i), lineStart + segStart);
         if (open) close(lineStart + i, true);
-        // When "[" is alone on its line, the record's content (and the cursor) starts on the next line.
         const restBlank = line.slice(i + 1).trim() === "" && lineEnd < text.length;
         open = { start: lineStart + i, contentStart: restBlank ? lineEnd + 1 : lineStart + i + 1, draft: { problems: [] } };
         segStart = i + 1;
@@ -309,7 +285,7 @@ function parseTxt(text: string): ParseResult {
   return { kind: "txt", records, header: null };
 }
 
-/* ----------------------------------------------------------------------- public */
+// import functions
 
 export function kindFromFile(name: string, text: string): ImportKind {
   if (/\.csv$/i.test(name)) return "csv";
@@ -319,11 +295,7 @@ export function kindFromFile(name: string, text: string): ImportKind {
 
 const canonical = (url: string) => { try { return new URL(url).href; } catch { return url.trim(); } };
 
-/**
- * Parses and checks every record. `existingUrls` are already monitored; `serverErrors` are
- * reasons the backend refused a record last time, keyed by the record's text (they clear as
- * soon as that record is edited).
- */
+// parse import
 export function parseImport(text: string, kind: ImportKind, existingUrls: string[] = [], serverErrors: ReadonlyMap<string, string> = new Map()): ParseResult {
   const result = kind === "csv" ? parseCsv(text) : parseTxt(text);
   const existing = new Set(existingUrls.map(canonical));
@@ -342,7 +314,7 @@ export function parseImport(text: string, kind: ImportKind, existingUrls: string
   return result;
 }
 
-/** The file text with only the given records left (used to keep the ones that failed). */
+// keep selected records
 export function keepRecords(parsed: ParseResult, keep: ImportRecord[], text: string): string {
   const parts = keep.map(r => text.slice(r.start, r.end));
   if (parsed.kind === "csv") return [parsed.header, ...parts].filter((p): p is string => p !== null).join("\n");

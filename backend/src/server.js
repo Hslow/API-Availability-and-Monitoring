@@ -9,14 +9,10 @@ const { encryptExistingAlertEmails } = require('./modules/settings/alertEmailCry
 const emailLog = require('./modules/alerting/emailLog.service');
 
 const PLACEHOLDER_VALUES = new Set(['change_me', 'change_me_root', 'root', '', 'password', 'admin', '123456', 'monitor', 'secret']);
-// Hardening: a bounded grace period for in-flight work (open HTTP responses, the current
-// health-check tick) to finish before forcing the process down, so a stuck connection
-// can't prevent Docker's `stop` from ever completing.
+// shutdown timeout
 const SHUTDOWN_TIMEOUT_MS = 10000;
 
-// OWASP API8 (Security Misconfiguration / CWE-798 use of default credentials): refuse to
-// boot in production with a blank or clearly-placeholder database password, and warn
-// (without blocking) in development, where a blank local password is common and fine.
+// credential check
 function checkCredentials() {
   const dbPlaceholder = PLACEHOLDER_VALUES.has(env.db.password);
   if (dbPlaceholder) {
@@ -28,12 +24,7 @@ function checkCredentials() {
   }
 }
 
-// Hardening: fail fast with a clear, actionable message if MySQL isn't reachable at boot,
-// instead of listening successfully on the HTTP port and only surfacing a cryptic mysql2
-// error on the first request or scheduled health check. In the Docker Compose deployment
-// this rarely triggers (the backend's `depends_on: condition: service_healthy` already
-// waits for MySQL), but running the backend directly (`npm start`) against a misconfigured
-// or not-yet-running database has no equivalent guard without this.
+// database connection check
 async function checkDatabaseConnection() {
   try {
     await pool.query('SELECT 1');
@@ -48,10 +39,7 @@ async function checkDatabaseConnection() {
 let httpServer;
 let shuttingDown = false;
 
-// Hardening: on SIGTERM/SIGINT (Docker stop, Ctrl+C) or a fatal unexpected error, stop
-// taking new work and release resources in order - scheduler first (so no new health
-// checks start), then the HTTP server (finish in-flight requests, refuse new ones), then
-// the DB pool - rather than the process dying mid-write with connections left open.
+// graceful shutdown
 async function gracefulShutdown(signal, exitCode = 0) {
   if (shuttingDown) return;
   shuttingDown = true;
@@ -81,11 +69,7 @@ async function gracefulShutdown(signal, exitCode = 0) {
   }
 }
 
-// Hardening: the health-check scheduler runs its own async work outside any HTTP request
-// lifecycle (NFR4: a single failed check must not prevent future checks), so a rejected
-// promise there wouldn't be caught by Express's error handling at all. Without these,
-// Node's default behaviour on an unhandled rejection is to crash the process - taking
-// every other endpoint's monitoring down with it over one bad promise.
+// process handlers
 function registerProcessHandlers() {
   ['SIGTERM', 'SIGINT'].forEach((signal) => {
     process.on(signal, () => gracefulShutdown(signal, 0));
@@ -104,14 +88,13 @@ async function start() {
   checkCredentials();
   await checkDatabaseConnection();
   secretBox.setLogger((msg) => logger.warn(msg));
-  // Encryption at rest: encrypt any alert email still stored in plain text (older installs).
+  // encrypt existing alert emails
   try {
     await encryptExistingAlertEmails(pool);
   } catch (err) {
     logger.error(`Could not encrypt stored alert email addresses: ${err.message}`);
   }
-  // Email sender saved from the dashboard + the encrypted email log. Not fatal: monitoring
-  // works without email.
+  // load email settings
   try {
     await emailSettings.init();
     await emailLog.init();
@@ -127,9 +110,7 @@ async function start() {
   return httpServer;
 }
 
-// Only auto-start when run directly (`node src/server.js` / the Dockerfile's CMD), not
-// when required by tests - otherwise importing this module for testing would immediately
-// try to bind a real port and connect to a real database.
+// start server
 /* istanbul ignore next */
 if (require.main === module) {
   start().catch((err) => {

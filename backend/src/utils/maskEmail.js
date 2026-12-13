@@ -1,5 +1,4 @@
-// Email addresses are personal data: logs show only enough to recognise them.
-//   "student01@student.uni.edu.my" -> "st***@student.uni.edu.my"
+// mask email
 function maskEmail(email) {
   if (typeof email !== 'string' || !email.includes('@')) return '(none)';
   const at = email.lastIndexOf('@');

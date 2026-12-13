@@ -1,5 +1,4 @@
-// FR8 / Section 4.5.1 (Component 3): per-endpoint execution lock preventing overlapping
-// health checks. In-memory, as specified (Section 4.5.3 In-Memory State Pattern).
+// execution lock
 const locks = new Set();
 
 function isLocked(endpointId) {

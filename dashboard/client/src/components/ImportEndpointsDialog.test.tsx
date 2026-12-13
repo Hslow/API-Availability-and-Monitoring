@@ -24,7 +24,7 @@ const box = () => screen.getByLabelText("Endpoint records from the file") as HTM
 const counter = () => screen.getByTitle("Invalid records / total records").textContent;
 const addBtn = () => screen.getByRole("button", { name: /^Add endpoints?$/ }) as HTMLButtonElement;
 
-// Records 1 and 3 are fine, 2 and 4 have no URL.
+// sample import text
 const TEXT = "[\nhttps://a.example.com\n]\n[\n30 seconds\n]\n[\nhttps://c.example.com\n]\n[\nx@gmail.com\n]";
 
 function open(text = TEXT, extra: Partial<Parameters<typeof ImportEndpointsDialog>[0]> = {}) {

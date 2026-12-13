@@ -1,4 +1,4 @@
-/** FR4: response-time trend per endpoint using Chart.js (via react-chartjs-2). */
+// latency chart
 import { useMemo, useState } from "react";
 import {
   CategoryScale, Chart as ChartJS, Filler, Legend, LinearScale,
@@ -8,7 +8,7 @@ import { Line } from "react-chartjs-2";
 import type { MonitoredEndpoint, SlaThresholds, UptimeWindow } from "../types";
 import { checksInWindow, type ChecksByEndpoint } from "../utils/metrics";
 
-// Chart.js v4 is tree-shakable: you must register what you use.
+// register chart components
 ChartJS.register(CategoryScale, LinearScale, PointElement, LineElement, Tooltip, Legend, Filler);
 
 interface Props {
@@ -20,7 +20,7 @@ interface Props {
 
 export function LatencyChart({ endpoints, byEndpoint, thresholds, window }: Props) {
   const [selectedId, setSelectedId] = useState<number | null>(null);
-  // If the chosen endpoint was deleted in the backend, fall back to the first one.
+  // selected endpoint
   const endpointId = endpoints.some(e => e.id === selectedId) ? selectedId : endpoints[0]?.id ?? null;
   const list = endpointId === null ? null : byEndpoint.get(endpointId) ?? [];
 

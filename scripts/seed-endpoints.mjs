@@ -1,11 +1,4 @@
-// Registers endpoints with the backend through its real API (POST /api/endpoints), so you can
-// see data on the dashboard without typing curl commands.
-//
-//   node scripts/seed-endpoints.mjs                          -> scripts/demo-endpoints.json
-//   node scripts/seed-endpoints.mjs scripts/demo-endpoints.local.json
-//   BACKEND_URL=http://localhost:3000  API_KEY=...  (both optional)
-//
-// Safe to run twice: an endpoint that is already registered answers 409 and is simply skipped.
+// seed endpoints
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import path from "node:path";

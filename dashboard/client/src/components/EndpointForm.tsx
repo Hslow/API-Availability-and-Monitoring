@@ -1,9 +1,4 @@
-/**
- * Add / edit form for a monitored endpoint: URL, HTTP method, check interval and how many failed
- * checks in a row raise an alert (default 3, report Section 4.7.4.4), plus a
- * "Test now" button that sends ONE request through the backend (same rules as a real check)
- * and shows the result before anything is saved - like Postman's Send.
- */
+// endpoint form
 import { useId, useState, type FormEvent } from "react";
 import { openEmailSettings } from "../api/emailSettings";
 import {
@@ -11,7 +6,7 @@ import {
   type EndpointInput, type FieldErrors, type HttpMethod, type TestResult,
 } from "../api/endpoints";
 
-/** Test now only needs the URL; pass a valid interval so only the URL is judged. */
+// interval for test now
 const MIN_INTERVAL_FOR_TEST = 60;
 
 const UNITS = [
@@ -20,7 +15,7 @@ const UNITS = [
   { label: "hours", s: 3600 },
 ] as const;
 
-/** Picks the largest unit that represents the interval exactly (300 s -> 5 minutes). */
+// split interval into amount and unit
 function splitInterval(seconds: number): { amount: string; unit: number } {
   const unit = [...UNITS].reverse().find(u => seconds % u.s === 0 && seconds >= u.s) ?? UNITS[0];
   return { amount: String(seconds / unit.s), unit: unit.s };
@@ -111,7 +106,7 @@ export function EndpointForm({ initial, submitLabel, onSubmit, onCancel, autoFoc
       const r = await sendTestEmail(email, url);
       setMail({ ok: true, text: `Test email sent to ${r.to}. Check that inbox (and its spam folder).` });
     } catch (e) {
-      // The sending account is missing or Gmail refused it: offer to fix that right here.
+      // email setup needed
       const setup = e instanceof ApiError && (e.code === "SMTP_NOT_CONFIGURED" || e.code === "SMTP_FAILED");
       setMail({ ok: false, text: e instanceof Error ? e.message : "The test email could not be sent.", setup });
     } finally { setMailBusy(false); }

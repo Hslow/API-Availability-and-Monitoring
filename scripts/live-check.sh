@@ -1,7 +1,5 @@
 #!/bin/bash
-# Runs the live end-to-end test against a RUNNING backend + MySQL (see README "Live end-to-end test").
-# Computes the expected numbers straight from MySQL, then runs the dashboard's live test with them.
-# Needs: the mysql command-line client, python3, and a backend on LIVE_BACKEND_URL (default http://localhost:3000).
+# live end-to-end test
 set -e
 SOCK_ARG=${MYSQL_SOCKET:+--socket=$MYSQL_SOCKET}
 MYSQL="mysql $SOCK_ARG -u${MYSQL_USER:-root} ${MYSQL_PASSWORD:+-p$MYSQL_PASSWORD} -N monitoring"

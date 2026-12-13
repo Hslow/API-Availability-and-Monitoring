@@ -1,4 +1,4 @@
-/** FR5: user sets SLA thresholds; breaches are listed with colour + icon + text. */
+// SLA settings panel
 import { useState } from "react";
 import type { SlaBreach, SlaThresholds } from "../types";
 

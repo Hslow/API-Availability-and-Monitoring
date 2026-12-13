@@ -1,6 +1,6 @@
 import type { Health } from "./types";
 
-/** Status is always shown as icon + word + colour, never colour alone (NFR4). */
+// health status label
 const LOOK: Record<Health, { icon: string; label: string }> = {
   up: { icon: "✔", label: "UP" },
   slow: { icon: "⏳", label: "SLOW" },

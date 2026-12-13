@@ -1,14 +1,10 @@
-/**
- * Email settings: the Gmail account that SENDS alert emails.
- * The App password goes to the backend once, over this same-origin connection; the backend checks
- * it with Gmail, stores it encrypted, and never sends it back - the page only ever sees status.
- */
+// email settings API
 import { send } from "./endpoints";
 
 export interface EmailSettingsStatus {
   configured: boolean;
   sender: string | null;
-  /** where the sending account comes from: saved in the dashboard, backend/.env, or nowhere */
+  // sender source
   source: "dashboard" | "env" | null;
   updatedAt: string | null;
   problem: string | null;
@@ -50,7 +46,7 @@ export interface EmailLogEntry {
   error: string | null;
 }
 
-/** Recent emails (stored encrypted on the server, decrypted for this page), newest first. */
+// recent emails
 export async function getEmailLog(limit = 10): Promise<EmailLogEntry[]> {
   const rows = (await send(`/api/settings/email/log?limit=${limit}`, "GET", "load the email history")) as unknown;
   if (!Array.isArray(rows)) return [];
@@ -67,9 +63,9 @@ export async function getEmailLog(limit = 10): Promise<EmailLogEntry[]> {
   }));
 }
 
-/** 16 letters once spaces are removed - the shape of every Google App password. */
+// app password check
 export const isAppPassword = (v: string) => /^[a-z]{16}$/i.test(v.replace(/\s+/g, ""));
 
-/** Lets any part of the page (e.g. a failed "Send test email") open the Email settings panel. */
+// open email settings event
 export const OPEN_EMAIL_SETTINGS_EVENT = "open-email-settings";
 export const openEmailSettings = () => window.dispatchEvent(new Event(OPEN_EMAIL_SETTINGS_EVENT));

@@ -1,4 +1,4 @@
-/** Mirrors the monitor's GET /api/status response (server/src/monitor.ts). */
+// discovery types
 export type Health = "up" | "slow" | "error" | "down";
 export type ServiceKind = "api" | "web" | "http";
 

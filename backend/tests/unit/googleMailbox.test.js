@@ -1,4 +1,4 @@
-// Only Google-hosted mailboxes (Gmail or Google Workspace) may receive alerts.
+// Google mailbox tests
 const dns = require('dns');
 const { checkGoogleMailbox, MailboxCheckUnavailableError, _clearCache } = require('../../src/modules/alerting/googleMailbox');
 

@@ -1,16 +1,4 @@
-// One launcher for the whole combined product. Cross-platform (Windows / macOS / Linux), no
-// extra tools. It exists so that the settings that make the three parts work TOGETHER are set
-// in exactly one place, and so a wrong setup produces a plain-English message, not a stack trace.
-//
-//   node scripts/run.mjs start   -> built dashboard, everything on http://127.0.0.1:3000
-//   node scripts/run.mjs dev     -> hot-reload dashboard on http://localhost:5173
-//   node scripts/run.mjs doctor  -> checks Node, installs, .env, database, ports; changes nothing
-//
-// Settings you did NOT put in backend/.env get these defaults (anything you set there wins):
-//   HOST=127.0.0.1                 backend reachable from THIS computer only
-//   ALLOW_LOOPBACK_TARGETS=true    backend may monitor 127.x / ::1 (never LAN or cloud-metadata)
-//   DISCOVERY_URL=http://127.0.0.1:4100
-//   REPORT_SERVICE_URL=http://127.0.0.1:5000
+// launcher
 import { spawn } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import net from "node:net";
@@ -28,7 +16,7 @@ const ok = s => console.log(`  ${c(32, "✔")} ${s}`);
 const bad = s => console.log(`  ${c(31, "✖")} ${s}`);
 const warn = s => console.log(`  ${c(33, "!")} ${s}`);
 
-/** Minimal .env reader (KEY=VALUE, # comments). Enough for backend/.env; no dependency. */
+// read .env file
 export function parseEnv(text) {
   const out = {};
   for (const line of text.split(/\r?\n/)) {
@@ -48,13 +36,13 @@ export function buildEnv(fileEnv, procEnv = process.env) {
   };
   const env = { ...procEnv };
   for (const [k, v] of Object.entries(defaults)) {
-    // a value set by the user (in the shell or in backend/.env) wins; a blank one counts as unset
+    // user settings take priority
     if (!(procEnv[k] ?? "").trim() && !(fileEnv[k] ?? "").trim()) env[k] = v;
   }
   return env;
 }
 
-/** Discovery tuning knobs may be written in backend/.env, so there is ONE settings file to edit. */
+// discovery settings
 export const DISCOVERY_KEYS = ["SCAN_PORTS", "INTERVAL_SECONDS", "SLOW_MS", "CHECK_TIMEOUT_MS", "CONNECT_TIMEOUT_MS", "HISTORY_SIZE", "FORGET_AFTER_MINUTES"];
 export function discoveryEnv(fileEnv, procEnv = process.env) {
   const out = {};
@@ -178,12 +166,12 @@ async function main() {
   const stopAll = (code = 0) => {
     if (stopping) return;
     stopping = true;
-    for (const p of procs) { try { isWin ? spawn("taskkill", ["/pid", String(p.pid), "/T", "/F"]) : p.kill("SIGTERM"); } catch { /* already gone */ } }
+    for (const p of procs) { try { isWin ? spawn("taskkill", ["/pid", String(p.pid), "/T", "/F"]) : p.kill("SIGTERM"); } catch { /* ignore */ } }
     setTimeout(() => process.exit(code), 1500).unref();
   };
   process.on("SIGINT", () => stopAll(0));
   process.on("SIGTERM", () => stopAll(0));
-  // If any part dies on its own, stop the rest and say which one - half a system is confusing.
+  // stop all if one fails
   procs.forEach((p, i) => p.on("exit", code => {
     if (stopping) return;
     const name = ["backend", "report service", "local discovery", "dashboard dev server"][i];

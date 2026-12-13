@@ -1,4 +1,4 @@
-/** App shell: tabs (Status Board | Latency & SLA | Reports) + shared state. */
+// app shell
 import { useEffect, useMemo, useState } from "react";
 import { LatencyChart } from "./components/LatencyChart";
 import { ReportBuilder } from "./components/ReportBuilder";
@@ -28,7 +28,7 @@ function loadThresholds(): SlaThresholds {
         return { maxResponseTimeMs: p.maxResponseTimeMs, minUptimePercent: p.minUptimePercent };
       }
     }
-  } catch { /* storage unavailable - use defaults */ }
+  } catch { /* ignore */ }
   return DEFAULT_THRESHOLDS;
 }
 
@@ -46,7 +46,7 @@ export default function App() {
     return () => clearInterval(id);
   }, [tab]);
   const monitored = useMemo(() => monitoredKeys(data.endpoints.map(e => e.url)), [data.endpoints]);
-  // If discovery turns out to be switched off while its tab is open, fall back to the status board.
+  // fall back when discovery is off
   useEffect(() => { if (!discoveryOn && tab === "discovered") setTab("status"); }, [discoveryOn, tab]);
 
   useEffect(() => {
@@ -58,11 +58,11 @@ export default function App() {
     [data.endpoints, data.byEndpoint, thresholds, window],
   );
 
-  // Email settings (the Gmail account that sends alerts): status shown in the top bar, panel on demand.
+  // email settings status
   const [emailStatus, setEmailStatus] = useState<EmailSettingsStatus | null>(null);
   const [emailOpen, setEmailOpen] = useState(false);
   useEffect(() => {
-    getEmailSettings().then(setEmailStatus).catch(() => { /* older backend or offline: button still works */ });
+    getEmailSettings().then(setEmailStatus).catch(() => { });
     const open = () => setEmailOpen(true);
     globalThis.addEventListener(OPEN_EMAIL_SETTINGS_EVENT, open);
     return () => globalThis.removeEventListener(OPEN_EMAIL_SETTINGS_EVENT, open);

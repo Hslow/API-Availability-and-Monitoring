@@ -23,7 +23,7 @@ export function createApp(monitor: Monitor, opts: { port: number; clientDir?: st
   });
   app.use("/api", (_req, res) => { res.status(404).json({ error: true, message: "Not found" }); });
 
-  // The built dashboard (after `npm run build`), served from the same port.
+  // serve dashboard
   const index = opts.clientDir ? path.join(opts.clientDir, "index.html") : null;
   if (opts.clientDir && index && fs.existsSync(index)) {
     app.use(express.static(opts.clientDir));
@@ -33,7 +33,7 @@ export function createApp(monitor: Monitor, opts: { port: number; clientDir?: st
     });
   }
 
-  // Combined edition: no page of its own here - the dashboard lives on the backend's address.
+  // default response
   if (!(opts.clientDir && index && fs.existsSync(index))) {
     app.get("/", (_req, res) => {
       res.type("text/plain").send("Local-discovery service (data only). Open the dashboard on the backend's address, tab \"Discovered\".\n");

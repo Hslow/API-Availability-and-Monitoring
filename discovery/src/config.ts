@@ -1,32 +1,27 @@
-/**
- * Settings. Everything has a safe default; override with environment variables.
- *
- * SAFETY: this tool only ever talks to YOUR OWN computer. The two addresses below are the only
- * hosts any code in this project connects to, and there is deliberately no setting to change them.
- */
+// discovery settings
 export const LOOPBACK_HOSTS = ["127.0.0.1", "::1"] as const;
 export type LoopbackHost = (typeof LOOPBACK_HOSTS)[number];
 
-/** Ports looked at on every cycle. Override with SCAN_PORTS, e.g. "3000-3100,5000,8080". */
+// default scan ports
 export const DEFAULT_SCAN_PORTS = "80,81,443,1337,3000-9999";
 const MAX_SCAN_PORTS = 30_000;
 
 export interface Config {
-  port: number;              // where THIS monitor's own web page/API listens (127.0.0.1 only)
-  intervalMs: number;        // one full cycle = scan + health checks (default 30 s, as in the earlier system)
+  port: number;
+  intervalMs: number;
   scanPorts: number[];
   connectTimeoutMs: number;  // TCP connect attempt
-  probeTimeoutMs: number;    // HTTP request (identification and health checks)
-  slowMs: number;            // healthy but slower than this => "slow"
-  historySize: number;       // samples kept per endpoint (120 x 30 s = 1 hour)
-  forgetAfterMs: number;     // a service that stays gone this long is dropped from the list
-  rediscoverMs: number;      // how often a known service is re-examined for NEW endpoints
-  nonHttpRetryMs: number;    // how long to leave an open non-HTTP port alone
+  probeTimeoutMs: number;
+  slowMs: number;
+  historySize: number;
+  forgetAfterMs: number;
+  rediscoverMs: number;
+  nonHttpRetryMs: number;
   maxScanConcurrency: number;
   maxProbeConcurrency: number;
 }
 
-/** "80,443,3000-3999" -> [80, 443, 3000, ..., 3999]. Throws a readable error on bad input. */
+// parse port list
 export function parsePortSpec(spec: string): number[] {
   const ports = new Set<number>();
   for (const raw of spec.split(",")) {

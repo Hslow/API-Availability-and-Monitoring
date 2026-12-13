@@ -1,4 +1,4 @@
-// Combined product: /discovery pass-through to the local-discovery service.
+// discovery proxy tests
 jest.mock('../../src/config/db', () => ({ execute: jest.fn().mockResolvedValue([[]]), query: jest.fn() }));
 const http = require('http');
 const request = require('supertest');

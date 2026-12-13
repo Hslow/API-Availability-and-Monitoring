@@ -1,4 +1,4 @@
-// The email log: every send attempt recorded, with personal data encrypted at rest.
+// email log tests
 const mockStore = [];
 jest.mock('../../src/config/db', () => ({
   execute: jest.fn(async (sql, params = []) => {

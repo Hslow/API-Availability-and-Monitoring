@@ -18,7 +18,7 @@ beforeEach(() => {
   logRows = [];
   reply = () => json(200, {});
   vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => {
-    // The panel loads "Recent emails" when it opens; answered here, kept out of `calls`.
+    // mock email log
     if (url.startsWith("/api/settings/email/log")) return json(200, logRows);
     const c = { url, method: init?.method ?? "GET", body: init?.body ? JSON.parse(String(init.body)) : undefined };
     calls.push(c);

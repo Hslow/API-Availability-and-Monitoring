@@ -1,14 +1,9 @@
-/**
- * Request-body contract for POST /reports/pdf and /reports/csv.
- * Mirrors the "report-service payload" section of dashboard/client/src/types.ts - this folder
- * is deliberately self-contained (its own Docker image), so the shapes are copied, not imported.
- * If you change them in the client, mirror the change here.
- */
+// report types
 
-/** Why a check failed (or "success"). Stored per check by the backend. */
+// check result classes
 export type Classification = "success" | "4xx" | "5xx" | "timeout";
 
-/** SLA settings configured by the user (FR5). */
+// SLA settings
 export interface SlaThresholds {
   maxResponseTimeMs: number;
   minUptimePercent: number;
@@ -23,10 +18,10 @@ export interface SlaBreach {
 
 export type ReportMetric = "uptime" | "avgResponse" | "slaBreaches";
 
-/** What the user narrowed the report down to (FR6). */
+// report scope
 export interface ReportScope {
   endpointIds: number[];
-  from: string;   // YYYY-MM-DD (the user's local calendar day)
+  from: string;
   to: string;     // YYYY-MM-DD
   metrics: ReportMetric[];
 }
@@ -61,6 +56,5 @@ export interface ReportPayload {
   summary: SummaryRow[];
   breaches: SlaBreach[];
   generatedAt: string;
-  /** The browser's IANA time zone (e.g. "Asia/Kuala_Lumpur"); report times are shown in it. */
   timeZone?: string;
 }

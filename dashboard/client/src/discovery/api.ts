@@ -1,8 +1,4 @@
-/**
- * Talks to the local-discovery service THROUGH the backend (/discovery/*), so the browser still
- * only ever calls one origin. `fetchStatus` resolves to `null` when discovery is not switched on
- * (the backend answers 404), which lets the dashboard hide the tab instead of showing an error.
- */
+// discovery API
 import type { StatusView } from "./types";
 
 const isObj = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null;
@@ -29,14 +25,10 @@ export async function requestScan(): Promise<{ started: boolean; reason?: string
   return (await res.json()) as { started: boolean; reason?: string };
 }
 
-/** Backend rule (endpoint.validation.js): intervals are 30 s .. 24 h. */
+// minimum interval
 export const MIN_INTERVAL_S = 30;
 
-/**
- * Promote a discovered endpoint to a permanent, stored one: POST /api/endpoints.
- * The loopback address is used literally (never the word "localhost"), so the backend's
- * SSRF guard sees a plain 127.0.0.1 / ::1 target and no DNS lookup can redirect it.
- */
+// monitor permanently
 export async function registerEndpoint(url: string, intervalSeconds: number): Promise<{ id: number | null; duplicate: boolean }> {
   const res = await fetch("/api/endpoints", {
     method: "POST",
@@ -44,8 +36,8 @@ export async function registerEndpoint(url: string, intervalSeconds: number): Pr
     body: JSON.stringify({ url, http_method: "GET", check_interval: Math.max(MIN_INTERVAL_S, Math.round(intervalSeconds)) }),
   });
   let body: Record<string, unknown> = {};
-  try { body = (await res.json()) as Record<string, unknown>; } catch { /* not JSON */ }
-  if (res.status === 409) return { id: null, duplicate: true };   // already registered: same end result
+  try { body = (await res.json()) as Record<string, unknown>; } catch { /* ignore */ }
+  if (res.status === 409) return { id: null, duplicate: true };
   if (!res.ok) {
     const details = Array.isArray(body.details) ? ` (${body.details.join("; ")})` : "";
     const msg = (typeof body.message === "string" ? body.message : `HTTP ${res.status}`) + details;

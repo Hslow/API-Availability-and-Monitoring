@@ -5,5 +5,5 @@ npm-debug.log*
 coverage/
 .DS_Store
 
-# Encryption key for secrets saved from the dashboard (auto-generated, never commit)
+# encryption key
 .settings-key

@@ -44,7 +44,7 @@ describe("StatusBoard (FR2, NFR4)", () => {
   });
 
   it("warns when the backend has stopped producing checks for an endpoint", () => {
-    const old = now - 3 * 3_600_000;   // 3 h ago, endpoint interval is 5 min
+    const old = now - 3 * 3_600_000;
     const idx = indexChecks([chk(1, old, true)]);
     render(<StatusBoard endpoints={[ep(1)]} byEndpoint={idx} window="24h" />);
     expect(screen.getByText(/No check received/i)).toBeTruthy();

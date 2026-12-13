@@ -1,8 +1,4 @@
-/**
- * CSV export (FR8) using json2csv 5.0.7.
- * ALL json2csv usage lives in this one file. If you later migrate to the
- * maintained "@json2csv/plainjs" package, only this file changes.
- */
+// CSV export
 import json2csv from "json2csv";
 import type { ReportPayload } from "../types.js";
 import { formatDeviceTime } from "../time.js";
@@ -15,7 +11,7 @@ export function buildCsv(p: ReportPayload): string {
       timestamp: formatDeviceTime(c.timestamp, p.timeZone),
       endpoint: nameById.get(c.endpointId) ?? `#${c.endpointId}`,
       status: c.isUp ? "UP" : "DOWN",
-      result: c.classification,        // success | 4xx | 5xx | timeout, as recorded by the backend
+      result: c.classification,
       statusCode: c.statusCode ?? "",
       responseTimeMs: c.responseTimeMs,
     }));

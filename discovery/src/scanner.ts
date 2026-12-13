@@ -1,8 +1,4 @@
-/**
- * Finds which TCP ports on THIS computer accept connections.
- * It only ever connects to the loopback addresses in LOOPBACK_HOSTS; the function takes no host
- * argument on purpose, so it cannot be pointed at another machine.
- */
+// port scanner
 import net from "node:net";
 import { LOOPBACK_HOSTS, type LoopbackHost } from "./config.js";
 
@@ -24,7 +20,7 @@ function tryConnect(host: LoopbackHost, port: number, timeoutMs: number): Promis
   });
 }
 
-/** Returns port -> the loopback address that answered (IPv4 preferred, IPv6 as a fallback). */
+// scan loopback ports
 export async function scanLoopback(
   ports: readonly number[],
   opts: { timeoutMs: number; concurrency: number },

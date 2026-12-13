@@ -1,4 +1,4 @@
-/** FR9: shown when the latest poll failed but we still display older data. */
+// stale data banner
 interface Props { lastUpdated: Date | null; error: string | null }
 
 export function StaleBanner({ lastUpdated, error }: Props) {

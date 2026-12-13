@@ -43,7 +43,7 @@ footer { margin-top:18px; text-align:center; }
 .overdue { margin:10px 0 0; font-size:.8rem; color:var(--amber); }
 .card h3 { word-break:break-all; }
 
-/* ---- Discovered tab (local discovery) ---- */
+/* discovered tab */
 .pill { display:inline-block; font-size:.78rem; font-weight:700; letter-spacing:.03em; border-radius:12px; padding:2px 9px; }
 .pill.up { background:#E3F4EE; color:var(--green); } .pill.slow { background:#FFF3CD; color:var(--amber); }
 .pill.error { background:#FDEBD3; color:#B35A00; } .pill.down { background:#FBE9E7; color:var(--red); }
@@ -64,7 +64,7 @@ footer { margin-top:18px; text-align:center; }
 .disc-card th:nth-child(4) { width:9%; } .disc-card th:nth-child(5) { width:12%; } .disc-card th:nth-child(6) { width:14%; }
 .disc-card td { overflow-wrap:anywhere; }
 
-/* ---- Endpoint management (add / edit / pause / delete, Test now) ---- */
+/* endpoint management */
 .board-bar { display:flex; justify-content:space-between; align-items:center; gap:12px; margin-bottom:12px; }
 .notice { display:flex; justify-content:space-between; align-items:center; gap:12px; background:#E3F4EE; border:1px solid #9CCFBF; color:#1E5C4F; padding:9px 14px; border-radius:8px; margin-bottom:12px; }
 .add-panel { margin-bottom:14px; } .add-panel h3, .card.editing h3 { margin:0 0 10px; }
@@ -95,7 +95,7 @@ button.danger { background:var(--red); }
 .card .error { margin:8px 0 0; }
 @media (max-width:520px) { .endpoint-form .test-btn, .form-actions { margin-top:0; } .form-actions { margin-left:0; width:100%; justify-content:flex-end; } }
 
-/* ---- Email settings (sending Gmail account) ---- */
+/* email settings */
 .email-btn { padding:7px 12px; font-size:.85rem; background:#fff; border:1px solid var(--line); color:var(--blue); }
 .email-btn.warn { border-color:#C97B2A; color:var(--amber); background:#FFF8E6; }
 .setup-btn { margin-top:8px; padding:6px 12px; font-size:.85rem; }
@@ -120,7 +120,7 @@ button.danger { background:var(--red); }
 .email-log-status { flex:0 0 70px; font-weight:700; } .email-log li.sent .email-log-status { color:var(--green); } .email-log li.failed .email-log-status { color:var(--red); }
 .email-log-main { display:flex; flex-direction:column; gap:2px; min-width:0; overflow-wrap:anywhere; }
 
-/* Add endpoint: enter one by hand, or import a .csv / .txt list */
+/* add endpoint */
 .add-mode { display:flex; gap:6px; margin-bottom:12px; }
 .add-mode button { background:#fff; color:var(--blue); border:1px solid var(--line); }
 .add-mode button[aria-pressed="true"] { background:var(--blue); color:#fff; border-color:var(--blue); }

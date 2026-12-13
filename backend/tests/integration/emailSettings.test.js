@@ -1,13 +1,12 @@
-// Email settings from the dashboard: the Gmail account that SENDS alerts.
-// A fixed key via the environment, so tests never create backend/.settings-key.
+// email settings tests
 process.env.SETTINGS_ENCRYPTION_KEY = 'a'.repeat(64);
 process.env.SMTP_HOST = 'smtp.gmail.com';
 process.env.SMTP_PORT = '587';
-process.env.SMTP_SECURE = 'false';   // explicit, so the real backend/.env can't leak in
+process.env.SMTP_SECURE = 'false';
 process.env.SMTP_USER = '';
 process.env.SMTP_PASSWORD = '';
 
-// A tiny in-memory stand-in for the `settings` table.
+// fake settings table
 const mockRows = new Map();
 jest.mock('../../src/config/db', () => ({
   execute: jest.fn(async (sql, params = []) => {
@@ -109,12 +108,12 @@ describe('PUT /api/settings/email', () => {
     expect(mockVerify).toHaveBeenCalledTimes(1);
     expect(res.body).toMatchObject({ configured: true, sender: 'Me@gmail.com', source: 'dashboard', verified: true, problem: null });
 
-    // Never in any response...
+    // not in response
     expect(JSON.stringify(res.body)).not.toMatch(/abcdefghijklmnop|abcd efgh/);
     const get = await request(app).get('/api/settings/email');
     expect(JSON.stringify(get.body)).not.toMatch(/abcdefghijklmnop/);
 
-    // ...and in the database the address AND the password are both encrypted (one sealed value).
+    // encrypted in database
     const stored = mockRows.get('email.sender').setting_value;
     expect(isSealed(stored)).toBe(true);
     expect(stored).not.toMatch(/abcdefghijklmnop/);
@@ -139,7 +138,7 @@ describe('PUT /api/settings/email', () => {
   });
 
   test('an older saved value (plain address + v1 password) is read and upgraded to fully encrypted', async () => {
-    // Build a v1 value the way the previous version did: master key, no purpose.
+    // legacy v1 value
     const key = Buffer.from(process.env.SETTINGS_ENCRYPTION_KEY, 'hex');
     const iv = crypto.randomBytes(12);
     const c = crypto.createCipheriv('aes-256-gcm', key, iv);

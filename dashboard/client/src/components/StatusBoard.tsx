@@ -1,11 +1,4 @@
-/**
- * FR2 + FR3: colour-coded cards with uptime %.
- * Status is always shown by colour AND icon AND text (NFR4).
- * Paused endpoints (disabled in the backend) are shown as PAUSED instead of a stale UP/DOWN.
- *
- * Endpoint management lives here too: "Add endpoint" (with Test now), and Edit / Pause-Resume /
- * Delete on every card. Delete asks for confirmation inside the card first.
- */
+// status board
 import { useState } from "react";
 import type { ChecksByEndpoint } from "../utils/metrics";
 import type { CheckResult, LatestCheck, MonitoredEndpoint, UptimeWindow } from "../types";
@@ -22,17 +15,14 @@ interface Props {
   endpoints: MonitoredEndpoint[];
   byEndpoint: ChecksByEndpoint;
   window: UptimeWindow;
-  /** Re-fetches from the backend; resolves once the new list is on screen. */
   onChanged?: () => Promise<void>;
-  /** Set when the endpoint list could not be loaded at all (so "no endpoints" isn't claimed). */
   loadError?: string | null;
-  /** Mentions the Discovered tab in the first-run state when local discovery is on. */
   discoveryOn?: boolean;
 }
 
 const noop = async () => {};
 
-/** Whichever is newer: the endpoint row's joined "latest check", or the newest loaded history row. */
+// latest check
 function newestKnown(e: MonitoredEndpoint, list: CheckResult[]): LatestCheck | null {
   const fromHistory = list.length ? list[list.length - 1] : null;
   if (!fromHistory) return e.lastCheck;
